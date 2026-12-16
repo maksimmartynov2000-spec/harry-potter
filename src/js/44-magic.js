@@ -44,7 +44,7 @@ function magicHTML() {
         </svg>
         <div class="mg-tip" id="mgTip"><i></i></div>
         <div class="mg-orbit">${orbit}</div>
-        <div class="mg-crest">${crestSVG()}</div>
+        <div class="mg-crest">${crestHTML(true)}</div>
       </div>
       <div class="mg-txt"><h1 class="mg-title">Harry Potter</h1>
       <p class="mg-line" id="mgLine">${MAGIC_LINES[0]}</p>

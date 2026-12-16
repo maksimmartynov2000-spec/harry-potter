@@ -92,6 +92,7 @@ async function lockTest() {
   await page.waitForSelector('#lkA');
   await shot(page, 'lock-dark');
   ok(await page.evaluate(() => App.screen === 'lock'), 'без ключа — экран с вопросами');
+  ok(await page.evaluate(() => !!document.querySelector('.crest .hc-svg') && !document.querySelector('.crest .hc-img') && !localStorage.getItem('hpd:crest')), 'без ключа — герб нарисованный, медальона с рубашки нет');
   await page.fill('#lkA', TEST_A[0]);
   await page.fill('#lkB', 'Ленинская');
   await page.click('#lkGo');
@@ -102,8 +103,10 @@ async function lockTest() {
   await page.click('#lkGo');
   ok(await until(page, () => App.screen === 'menu', null, 15000), 'верный ответ (в другом написании) — колода открыта');
   ok(await page.evaluate(() => !!localStorage.getItem('hpd:dk') && !JSON.stringify(localStorage).includes('Пушок')), 'на устройстве — ключ, ответов нет');
+  ok(await until(page, () => /^data:image\/jpeg/.test(store.get('crest', '')) && !!document.querySelector('.crest .hc-img')), 'колода открыта — медальон с рубашки сохранён и в гербе меню');
   await page.reload();
   ok(await until(page, () => !!document.querySelector('.magic #mgArc'), null, 3000), 'при запуске — экран загрузки');
+  ok(await page.evaluate(() => !!document.querySelector('.mg-crest .hcrest.live .hc-img')), 'на экране загрузки — медальон с бликом');
   const tl = Date.now();
   await sleep(1500);
   await shot(page, 'loading');
@@ -112,6 +115,7 @@ async function lockTest() {
   ok(dt >= 17000 && dt < 26000, `загрузка — около 18 секунд (${(dt / 1000).toFixed(1)} с)`);
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
+  ok(await until(page, () => store.get('crestq', '') === 'l', null, 10000), 'медальон заменён более чётким (с крупной рубашки)');
   // вся колода из меню
   await page.click('#mDeck');
   ok(await until(page, () => App.screen === 'deck' && document.querySelectorAll('.dk-card').length === 53), 'меню → «Колода»: 52 карты и рубашка');
