@@ -117,7 +117,7 @@ async function lockTest() {
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
   ok(await page.evaluate(() => !document.documentElement.classList.contains('magic-on')), 'заставка погасла — фон страницы снова обычный');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
-  ok(await until(page, () => store.get('crestq', '') === 'l', null, 10000), 'медальон заменён более чётким (с крупной рубашки)');
+  ok(await until(page, () => store.get('crestq', '') === 'l2', null, 10000), 'медальон заменён более чётким (с крупной рубашки)');
   // вся колода из меню
   await page.click('#mDeck');
   ok(await until(page, () => App.screen === 'deck' && document.querySelectorAll('.dk-card').length === 53), 'меню → «Колода»: 52 карты и рубашка');
