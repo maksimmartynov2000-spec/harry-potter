@@ -1,0 +1,410 @@
+// ===================== СТОЛ: раскладка и анимации =====================
+// Каждая карта на экране — элемент с ключом: id карты (видимые карты), dk* (колода), ds* (бито), o{игрок}-{i} (рубашки
+// в руках соперников). Раскладка geom() считает, где лежит каждый ключ; reconcile() переставляет элементы и
+// анимирует перелёт (откуда карта пришла — по событиям партии: из колоды, из руки соперника, со стола…) и переворот.
+// Размеры считаются под экран: iPhone стоя и боком, iPad, Mac.
+
+const AR = 950 / 655;  // высота карты к ширине
+const R = { els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// небольшой «живой» поворот карты на столе — по её id, чтобы не прыгал от перерисовки
+const jit = (s, k) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ((h % 1000) / 1000 - 0.5) * k; };
+
+function insets() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => parseFloat(cs.getPropertyValue(n)) || 0;
+  return { t: g('--sat'), r: g('--sar'), b: g('--sab'), l: g('--sal') };
+}
+// соперники по кругу: следующий за мной — слева
+function others(v) {
+  const n = v.players.length, out = [];
+  for (let k = 1; k < n; k++) out.push((v.me + k) % n);
+  return out;
+}
+function sortHand(h, ts, mode) {
+  const so = (c) => (suitOf(c) === ts ? 9 : SUITS.indexOf(suitOf(c)));
+  return h.slice().sort(mode === 'rank'
+    ? (a, b) => (suitOf(a) === ts) - (suitOf(b) === ts) || rankOf(a) - rankOf(b) || so(a) - so(b)
+    : (a, b) => so(a) - so(b) || rankOf(a) - rankOf(b));
+}
+
+// ---------- раскладка ----------
+function geom(v) {
+  const W = window.innerWidth, H = window.innerHeight, ins = insets();
+  const x0 = ins.l + 8, x1 = W - ins.r - 8, y0 = Math.max(ins.t, 6) + 2, y1 = H - Math.max(ins.b, 6) - 2;
+  const w = x1 - x0, h = y1 - y0;
+  const land = W > H * 1.05;
+  const G = { W, H, x0, x1, y0, y1, land };
+  // верх: соперники
+  const topH = land ? clamp(h * 0.19, 60, 128) : clamp(h * 0.14, 84, 156);
+  // низ: моя рука и строка с именем
+  const barH = land ? 30 : 38;
+  let hw = Math.min(land ? h * 0.3 / AR : h * 0.205 / AR, w / (land ? 7.5 : 3.6), 150);
+  const handH = hw * AR;
+  G.top = { x: x0, y: y0, w, h: topH };
+  G.bar = { x: x0, y: y1 - handH - barH, w, h: barH };
+  G.handY = y1 - handH;
+  G.hw = hw;
+  const mid = { x: x0, y: y0 + topH + 4, w, h: G.bar.y - (y0 + topH + 4) - 4 };
+  G.mid = mid;
+  // стол: подбираем сетку пар и размер карты; колода и бито — сбоку (боком) или полосой сверху (стоя)
+  const n = Math.max(6, v.table.length);
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    let cw = hw;
+    for (let it = 0; it < 4; it++) {
+      const dw = cw * 0.78;
+      const fw = land ? w - 2 * (dw * 1.55 + 12) : w;
+      const fh = land ? mid.h : mid.h - (dw * AR + 14);
+      cw = Math.min(fw / (cols * 1.3 + 0.1), fh / (rows * AR * 1.24 + 0.1), hw * 1.1, 170);
+    }
+    if (!best || cw > best.cw) best = { cols, rows, cw };
+  }
+  const cw = Math.max(28, best.cw), dw = Math.min(cw * 0.78, hw * 0.9), ch = cw * AR;
+  G.cw = cw; G.dw = dw;
+  if (land) {
+    const colW = dw * 1.55 + 12;
+    G.deck = { x: mid.x + 4, y: mid.y + mid.h / 2 - dw * AR / 2 };
+    G.disc = { x: mid.x + mid.w - colW + 10, y: mid.y + mid.h / 2 - dw * AR / 2 };
+    G.field = { x: mid.x + colW, y: mid.y, w: mid.w - 2 * colW, h: mid.h };
+  } else {
+    const sh = dw * AR + 14;
+    G.deck = { x: mid.x + 6, y: mid.y + 4 };
+    G.disc = { x: mid.x + mid.w - dw - 14, y: mid.y + 4 };
+    G.field = { x: mid.x, y: mid.y + sh, w: mid.w, h: mid.h - sh };
+  }
+  // ячейки пар — по центру стола
+  const pw = cw * 1.3, ph = ch * 1.24;
+  const cols = best.cols;
+  const rowsUsed = Math.max(1, Math.ceil(Math.max(v.table.length, 1) / cols));
+  const gw = cols * pw, gh = rowsUsed * ph;
+  const fx = G.field.x + (G.field.w - gw) / 2, fy = G.field.y + Math.max(0, (G.field.h - gh) / 2);
+  G.slot = (i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    // неполный последний ряд — тоже по центру
+    const inRow = r === rowsUsed - 1 ? v.table.length - r * cols : cols;
+    const off = (cols - Math.max(1, inRow)) * pw / 2;
+    return { x: fx + off + c * pw + (pw - cw * 1.2) / 2, y: fy + r * ph + (ph - ch * 1.18) / 2 };
+  };
+  // соперники: места по верху слева направо
+  const opp = others(v), sx0 = x0 + 50, sw = (x1 - sx0) / Math.max(1, opp.length);
+  const ow = clamp((topH - 30) / AR, 20, 64);
+  G.seats = {};
+  opp.forEach((p, i) => { G.seats[p] = { x: sx0 + i * sw, y: y0, w: sw, h: topH, ow, cx: sx0 + i * sw + sw / 2 }; });
+  return G;
+}
+
+// где должна лежать каждая карта
+function sceneOf(v, G) {
+  const S = new Map();
+  const put = (k, x, y, w, r, face, z, cls) => S.set(k, { x, y, w, r: r || 0, face: face || null, z: z || 1, cls: cls || '' });
+  // колода: несколько рубашек стопкой, козырь под ней поперёк
+  const deckN = v.deck;
+  if (deckN > 0) {
+    const tr = v.trump;
+    put(tr, G.deck.x + G.dw * 0.32, G.deck.y, G.dw, 90, tr, 1);
+    const layers = deckN > 1 ? Math.min(4, Math.ceil((deckN - 1) / 8)) : 0;
+    for (let i = 0; i < layers; i++) put('dk' + i, G.deck.x - i * 1.2, G.deck.y - i * 1.2, G.dw, 0, null, 2 + i, 'deck');
+  } else if (v.trump) {
+    put('tg', G.deck.x + G.dw * 0.1, G.deck.y, G.dw * 0.8, 0, v.trump, 1, 'ghost');
+  }
+  // бито
+  const dn = v.disc > 0 ? Math.min(6, Math.ceil(v.disc / 5)) : 0;
+  for (let i = 0; i < dn; i++) put('ds' + i, G.disc.x + jit('d' + i, 10), G.disc.y + jit('e' + i, 8), G.dw, 12 + jit('r' + i, 40), null, 2 + i, 'disc');
+  // стол
+  v.table.forEach((p, i) => {
+    const s = G.slot(i);
+    put(p.a, s.x, s.y, G.cw, jit(p.a, 5), p.a, 10 + i * 2);
+    if (p.d) put(p.d, s.x + G.cw * 0.2, s.y + G.cw * AR * 0.18, G.cw, 7 + jit(p.d, 6), p.d, 11 + i * 2);
+  });
+  // соперники: рубашки веером
+  for (const p of others(v)) {
+    const st = G.seats[p], n = v.players[p].n, show = Math.min(n, 8);
+    const step = Math.min(st.ow * 0.32, (st.w * 0.7 - st.ow) / Math.max(1, show - 1));
+    const fw = st.ow + step * (show - 1);
+    for (let i = 0; i < show; i++) {
+      const t = show > 1 ? i / (show - 1) - 0.5 : 0;
+      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + 22 + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
+    }
+  }
+  // моя рука
+  const hand = sortHand(v.hand, v.ts, SET.sort);
+  const hw = G.hw, n = hand.length;
+  const avail = G.x1 - G.x0 - hw * 0.12 - 8;
+  const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
+  const tw = hw + step * (n - 1);
+  const arc = Math.min(2.4, 22 / Math.max(1, n));
+  hand.forEach((c, i) => {
+    const t = i - (n - 1) / 2;
+    const lift = c === R.sel ? hw * AR * 0.2 : 0;
+    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + Math.abs(t) * Math.abs(t) * arc * 0.35 + 2 - lift, hw, t * arc, c, 40 + i, 'mine');
+  });
+  return S;
+}
+
+// ---------- элементы карт ----------
+function mkCard(k) {
+  const el = document.createElement('div');
+  el.className = 'cd';
+  el.dataset.k = k;
+  el.innerHTML = `<div class="in"><img class="f" alt="" draggable="false"><img class="b" alt="" draggable="false" src="${cardSrc('back')}"></div>`;
+  return el;
+}
+function applySpec(el, s) {
+  el.style.left = s.x + 'px';
+  el.style.top = s.y + 'px';
+  el.style.width = s.w + 'px';
+  el.style.height = s.w * AR + 'px';
+  el.style.transform = `rotate(${s.r}deg)`;
+  el.style.zIndex = s.z;
+  el.className = 'cd' + (s.cls ? ' ' + s.cls : '') + (s.face ? '' : ' down') + (s.face && s.face === R.sel ? ' sel' : '');
+  if (s.face) {
+    const f = el.firstChild.firstChild;
+    const src = cardSrc(s.face);
+    if (f.getAttribute('src') !== src) f.src = src;
+    el.setAttribute('aria-label', cardName(s.face));
+  } else el.removeAttribute('aria-label');
+}
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR = () => (reduceMotion() ? 120 : 330);
+
+// перелёт: элемент уже стоит в конце пути, анимируем из начала
+function flyFrom(el, a, b, flip, delay) {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
+  const dx = ac.x - bc.x, dy = ac.y - bc.y, sc = a.w / b.w;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
+  const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
+  el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
+  if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
+}
+// улетает и исчезает
+function flyAway(el, a, b, flip) {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
+  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
+  el.style.zIndex = 90;
+  const an = el.animate([{ transform: `rotate(${a.r}deg)`, opacity: 1 }, { transform: `translate(${bc.x - ac.x}px,${bc.y - ac.y}px) scale(${b.w / a.w}) rotate(${b.r}deg)`, opacity: b.fade ? 0 : 1 }], opt);
+  if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
+  an.onfinish = () => el.remove();
+  an.oncancel = () => el.remove();
+}
+
+// откуда/куда — по событиям партии
+function zoneSpec(G, v, zone, p) {
+  if (zone === 'deck') return { x: G.deck.x, y: G.deck.y, w: G.dw, r: 0, face: null };
+  if (zone === 'disc') return { x: G.disc.x, y: G.disc.y, w: G.dw, r: 14, face: null };
+  if (zone === 'table') { const f = G.field; return { x: f.x + f.w / 2 - G.cw / 2, y: f.y + f.h / 2 - G.cw * AR / 2, w: G.cw, r: 0 }; }
+  if (zone === 'h') {
+    if (p === v.me) return { x: (G.x0 + G.x1) / 2 - G.hw / 2, y: G.handY, w: G.hw, r: 0 };
+    const st = G.seats[p];
+    if (st) return { x: st.cx - st.ow / 2, y: st.y + 22, w: st.ow, r: 0, face: null };
+  }
+  return null;
+}
+
+function reconcile(v, G, evs, anim) {
+  const layer = $('#cards');
+  if (!layer) return;
+  const S = sceneOf(v, G);
+  const src = {}, dst = {}, hidTo = {};
+  for (const e of evs) {
+    if (!e.cs) continue;
+    for (const c of e.cs) {
+      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; }
+      else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
+    }
+  }
+  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if ((evs[i].k === 'draw' || evs[i].k === 'pen') && evs[i].from === 'deck') return evs[i].p; return null; })();
+  let delay = 0;
+  for (const [k, s] of S) {
+    const o = R.els.get(k);
+    if (o) {
+      const prev = o.el._drop || o.spec;
+      if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
+      applySpec(o.el, s);
+      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
+      o.spec = s;
+    } else {
+      const el = mkCard(k);
+      applySpec(el, s);
+      layer.appendChild(el);
+      R.els.set(k, { el, spec: s });
+      if (!anim) continue;
+      let from = null;
+      if (src[k]) from = zoneSpec(G, v, src[k].z, src[k].p);
+      else if (/^o\d/.test(k)) { const p = +k.slice(1, k.indexOf('-')); if (hidTo[p]) from = zoneSpec(G, v, hidTo[p], null); }
+      else if (k === 'tg') from = null;
+      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = Math.min(delay + 70, 420); }
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+    }
+  }
+  for (const [k, o] of R.els) {
+    if (S.has(k)) continue;
+    R.els.delete(k);
+    if (!anim) { o.el.remove(); continue; }
+    let to = null;
+    if (dst[k]) to = zoneSpec(G, v, dst[k].z, dst[k].p);
+    else if (k === v.trump && lastDrawP != null) to = zoneSpec(G, v, 'h', lastDrawP);
+    if (to && to.face === undefined) to.face = o.spec.face;
+    if (to) flyAway(o.el, o.el._drop || o.spec, to, !!o.spec.face && !to.face);
+    else o.el.remove();
+  }
+}
+
+// ---------- подписи: имена, роли, колода ----------
+function seatTag(v, p) {
+  const P = v.players[p];
+  const tags = [];
+  if (P.place) tags.push('<i class="tag out">вышел</i>');
+  else if (v.phase === 'play' && v.started) {
+    if (p === v.att) tags.push('<i class="tag att">ходит</i>');
+    if (p === v.def) tags.push(P.say === 'take' ? (p === v.me ? '<i class="tag say">беру</i>' : '<i class="tag say">берёт</i>') : '<i class="tag def">отбивается</i>');
+  }
+  if (App.ctrl && App.ctrl.offline && App.ctrl.offline(p)) tags.push('<i class="tag off">нет связи</i>');
+  return tags.join('');
+}
+function labels(v, G) {
+  const el = $('#lbl');
+  if (!el) return;
+  let h = '';
+  for (const p of others(v)) {
+    const st = G.seats[p], P = v.players[p];
+    h += `<button type="button" class="seat" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
+      + `<span class="nm"><b>${esc(P.name)}</b></span>`
+      + `<span class="row" style="top:${22 + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
+      + '</button>';
+  }
+  if (v.deck > 0) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">${v.deck}</span>`;
+  else if (v.trump) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">козырь</span>`;
+  const me = v.players[v.me];
+  const iDef = v.def === v.me && v.phase === 'play';
+  const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
+  h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
+    + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}`
+    + `<button type="button" class="ico" id="gSort" aria-label="Порядок карт в руке">${SET.sort === 'rank' ? 'по силе' : 'по мастям'}</button></span></div>`;
+  el.innerHTML = h;
+  const tk = $('#gTake');
+  if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+  $('#gSort').onclick = () => { SET.sort = SET.sort === 'rank' ? 'suit' : 'rank'; saveSettings(); renderGame(R.v, true); };
+}
+
+// зоны для перетаскивания — подсветка
+function zones(G) {
+  const el = $('#zones');
+  if (!el) return;
+  const f = G.field;
+  el.innerHTML = `<div class="zf" id="zField" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"></div>`
+    + `<div class="zd" id="zDisc" style="left:${G.disc.x - 10}px;top:${G.disc.y - 10}px;width:${G.dw + 20}px;height:${G.dw * AR + 20}px"><span>бито</span></div>`
+    + `<div class="zh" id="zHand" style="left:${G.x0}px;top:${G.handY - 10}px;width:${G.x1 - G.x0}px;height:${G.y1 - G.handY + 10}px"></div>`;
+}
+
+// ---------- экран партии ----------
+function gameShell() {
+  show('game', `<div class="tbl" id="tbl">
+    <div id="zones"></div><div id="cards"></div><div id="lbl"></div>
+    <button type="button" class="gmenu" id="gMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="pop" id="pop" hidden></div><div class="banner" id="banner" hidden></div><div class="endov" id="endov" hidden></div>
+  </div>`);
+  R.els = new Map();
+  R.sel = null;
+  $('#gMenu').onclick = () => gameMenu();
+  bindTable($('#tbl'));
+}
+
+// перерисовать партию; force — без анимации (поворот экрана, смена порядка карт)
+function renderGame(v, still) {
+  if (!v) return;
+  if (R.drag) { R.pend = v; return; }   // тащат карту — дорисуем после
+  const fresh = App.screen !== 'game' || !$('#tbl');
+  if (fresh) { gameShell(); R.lastEv = v.evn; R.overShown = ''; }
+  const evs = (v.ev || []).filter((e) => e.n > R.lastEv);
+  if (v.evn < R.lastEv) R.lastEv = 0;
+  R.lastEv = v.evn;
+  if (R.sel && !v.hand.includes(R.sel)) R.sel = null;
+  R.v = v;
+  const G = geom(v);
+  R.g = G;
+  reconcile(v, G, evs, !fresh && !still);
+  labels(v, G);
+  zones(G);
+  if (!fresh) for (const e of evs) onEvent(v, e);
+  noticeFirst(v);
+  if (v.phase === 'over') showOver(v, !fresh && evs.some((e) => e.k === 'over'));
+  else $('#endov').hidden = true;
+}
+
+// ---------- события: звук и объявления ----------
+function pname(v, p) { return p === v.me ? 'Вы' : (v.players[p] ? v.players[p].name : ''); }
+function onEvent(v, e) {
+  const mine = e.p === v.me;
+  switch (e.k) {
+    case 'play': case 'transfer': sfx('card'); break;
+    case 'cover': sfx('cover'); break;
+    case 'draw': case 'pen': case 'ret': sfx('draw'); break;
+    case 'bito': sfx('bito'); break;
+    case 'take': sfx('take'); break;
+    case 'back': sfx('pick'); break;
+    case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
+    case 'dump': if (mine) sfx('pick'); break;
+    case 'acc': accBanner(v, e); break;
+    default: break;
+  }
+}
+function accBanner(v, e) {
+  const by = pname(v, e.p), who = pname(v, e.w);
+  if (e.ok) {
+    const what = (e.ks || []).map((k) => VIO_TEXT[k]).filter(Boolean).join('; ');
+    sfx('caught');
+    banner('Поймали!', `${by} → ${who}: ${what}`, 'ok');
+  } else {
+    sfx('fair');
+    banner('Всё честно', e.p === v.me ? 'Вы берёте штрафную карту' : `${by}: штрафная карта`, 'no');
+  }
+}
+function banner(title, sub, kind) {
+  R.banQ.push({ title, sub, kind });
+  if (!R.banOn) nextBanner();
+}
+function nextBanner() {
+  const b = R.banQ.shift(), el = $('#banner');
+  if (!b || !el) { R.banOn = false; return; }
+  R.banOn = true;
+  el.className = 'banner ' + (b.kind || '');
+  el.innerHTML = `<b>${esc(b.title)}</b>${b.sub ? `<span>${esc(b.sub)}</span>` : ''}`;
+  el.hidden = false;
+  el.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.85)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1.2)' });
+  setTimeout(() => {
+    const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
+    a.onfinish = () => { el.hidden = true; nextBanner(); };
+  }, 2300);
+}
+// кто ходит первым — один раз за партию, когда все набрали по шесть
+function noticeFirst(v) {
+  if (!v.deal || !v.dealt || v.first == null) return;
+  const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.trump;
+  if (R.firstShown === key) return;
+  R.firstShown = key;
+  banner(v.first === v.me ? 'Вы ходите первым' : `Первым ходит ${v.players[v.first].name}`, v.first === v.me ? 'У вас младший козырь' : 'У этого игрока младший козырь', '');
+}
+
+function showOver(v, fresh) {
+  const el = $('#endov');
+  const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.evn;
+  let title, sub;
+  if (v.fool == null) { title = 'Ничья'; sub = 'Последние карты вышли одновременно'; }
+  else if (v.fool === v.me) { title = 'Вы остались дураком'; sub = 'В следующий раз повезёт'; }
+  else { title = `Дурак — ${v.players[v.fool].name}`; sub = v.players[v.me].place === 1 ? 'Вы вышли первым' : 'Вы не дурак'; }
+  if (fresh && R.overShown !== key) { sfx(v.fool === v.me ? 'lose' : 'win'); }
+  R.overShown = key;
+  const c = App.ctrl;
+  el.innerHTML = `<div class="endbox"><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
+    + (c && c.again ? '<button class="btn" id="eoAgain">Ещё партия</button>' : '<p class="hint">Новую партию начинает хозяин</p>')
+    + '<button class="btn sec" id="eoMenu">В меню</button></div></div>';
+  el.hidden = false;
+  if ($('#eoAgain')) $('#eoAgain').onclick = () => c.again();
+  $('#eoMenu').onclick = () => { if (c) c.finish(); showMenu(); };
+}
+
+window.addEventListener('resize', () => { if (App.screen === 'game' && R.v) { clearTimeout(R.rt); R.rt = setTimeout(() => renderGame(R.v, true), 60); } });

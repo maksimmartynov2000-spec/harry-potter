@@ -149,6 +149,8 @@ function doDraw(G, pid) {
   hand.push(c);
   if (k) addVio(G, pid, k, { c });
   ev(G, { k: 'draw', p: pid, from: 'deck', to: 'h', cs: [c], hid: 1 });
+  // колода кончилась: кто остался без карт — вышел, роли переходят к оставшимся
+  if (!G.deck.length) checkEnd(G);
   return { ok: true, c };
 }
 
@@ -167,9 +169,10 @@ function doPlay(G, pid, c) {
   const i = hand.indexOf(c);
   if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
   const ks = [];
-  let tr = null;
+  let tr = null, st = null;
   if (!G.table.length) {
-    // новый круг
+    // новый круг (запоминаем, как было: передумал и забрал карту — всё вернётся)
+    st = { att: G.att, def: G.def, started: G.started, owe: G.owe };
     const owe = owedNow(G);
     const k = startRound(G, pid);
     if (k) ks.push(k);
@@ -193,6 +196,7 @@ function doPlay(G, pid, c) {
   hand.splice(i, 1);
   const pair = { a: c, ap: pid, d: null, dp: null };
   if (tr) pair.tr = tr;
+  if (st) pair.st = st;
   G.table.push(pair);
   for (const k of ks) addVio(G, pid, k, { c, under: k === 'under' ? G.owe[pid] : undefined });
   if (ks.includes('under')) G.owe[pid] = 0; // одно нарушение на круг
@@ -232,7 +236,11 @@ function doBack(G, pid, c) {
     if (pair.d) return { ok: false, why: 'Карту уже покрыли' };
     G.table.splice(idx, 1);
     if (pair.tr) { G.att = pair.tr.att; G.def = pair.tr.def; }
-    if (!G.table.length) G.open = false; // круг не начался
+    if (!G.table.length) {
+      // круг не начался: роли и очередь — как были
+      G.open = false;
+      if (pair.st) { G.att = pair.st.att; G.def = pair.st.def; G.started = pair.st.started; G.owe = pair.st.owe; }
+    }
   }
   handOf(G, pid).push(c);
   // нарушения, связанные с этой картой, отменяются
@@ -335,10 +343,12 @@ function catchVio(G, by, who) {
   for (const v of list) {
     v.caught = 1;
     if (v.k === 'dump' && G.disc.includes(v.c)) {
-      G.disc.splice(G.disc.lastIndexOf(v.c), 1); hand.push(v.c); got = true;
+      G.disc.splice(G.disc.lastIndexOf(v.c), 1); hand.push(v.c);
       ev(G, { k: 'ret', p: who, from: 'disc', to: 'h', cs: [v.c] });
     } else if ((v.k === 'extra' || v.k === 'order' || v.k === 'mid') && hand.includes(v.c)) {
-      hand.splice(hand.indexOf(v.c), 1); G.deck.push(v.c);
+      // карта возвращается в колоду (вглубь, не под козырь), чтобы штрафной не оказалась она же
+      hand.splice(hand.indexOf(v.c), 1);
+      G.deck.splice(1 + Math.floor(rngNext(G) * G.deck.length), 0, v.c);
       ev(G, { k: 'ret', p: who, from: 'h', to: 'deck', cs: [v.c] });
     } else if (v.k === 'bito') {
       const back = v.cs.filter((c) => G.disc.includes(c));
@@ -354,6 +364,7 @@ function catchVio(G, by, who) {
     ev(G, { k: 'take', p: who, from: 'table', to: 'h', cs, pen: 1 });
     endRound(G, 'take', who);
   } else {
+    // карты из бито вернулись на руку — это и есть «забрал стол»; иначе — штрафная
     if (!got) penalty(G, who);
     checkEnd(G);
   }

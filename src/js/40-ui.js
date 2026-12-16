@@ -1,0 +1,86 @@
+// ===================== ИНТЕРФЕЙС: общее =====================
+// Хранилище (ключи hpd:…), настройки, окна, всплывающие строки, смена экранов.
+
+const store = {
+  get(k, def) { try { const v = localStorage.getItem('hpd:' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem('hpd:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('hpd:' + k); } catch (e) { /* нет хранилища */ } },
+};
+
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+
+// настройки устройства: имя, сукно стола, звук, порядок карт в руке; и выбор для новой партии
+const FELTS = [
+  ['gold', 'Золото'], ['g', 'Гриффиндор'], ['s', 'Слизерин'], ['r', 'Когтевран'], ['h', 'Пуффендуй'],
+];
+const SET = Object.assign({ name: '', felt: 'gold', sound: true, sort: 'suit', opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
+function saveSettings() { store.set('settings', SET); }
+
+let toastTm = 0;
+function toast(text, ms) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTm);
+  toastTm = setTimeout(() => { el.hidden = true; }, ms || 2400);
+}
+
+// ---------- окно снизу (sheet) ----------
+let sheetClose = null;
+function openSheet(html, opts) {
+  opts = opts || {};
+  const sh = $('#sheet'), veil = $('#veil');
+  sh.className = 'sheet' + (opts.cls ? ' ' + opts.cls : '');
+  sh.innerHTML = html;
+  sh.hidden = false; veil.hidden = false;
+  sh.scrollTop = 0;
+  const close = () => {
+    if (sheetClose !== close) return;
+    sheetClose = null;
+    sh.hidden = true; veil.hidden = true; sh.innerHTML = '';
+    if (opts.onClose) opts.onClose();
+  };
+  sheetClose = close;
+  veil.onclick = opts.modal ? null : close;
+  $$('[data-close]', sh).forEach((b) => b.addEventListener('click', close));
+  return { el: sh, close };
+}
+function closeSheet() { if (sheetClose) sheetClose(); }
+const sheetOpen = () => !!sheetClose;
+
+function confirmSheet(title, text, yes, onYes) {
+  const s = openSheet(`<h2>${esc(title)}</h2><p>${text}</p><div class="acts"><button class="btn sec" data-close>Отмена</button><button class="btn" id="cfYes">${esc(yes)}</button></div>`);
+  $('#cfYes').addEventListener('click', () => { s.close(); onYes(); });
+}
+
+const BACK = '<button type="button" class="back" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>';
+
+// ---------- экраны ----------
+const App = { screen: '', ctrl: null };
+function show(screen, html) {
+  App.screen = screen;
+  document.body.classList.toggle('ingame', screen === 'game');
+  document.body.dataset.felt = SET.felt;
+  const app = $('#app');
+  app.innerHTML = html;
+  window.scrollTo(0, 0);
+  return app;
+}
+function onBack(el, fn) { $$('[data-back]', el).forEach((b) => b.addEventListener('click', fn)); }
+
+// переключатель из нескольких кнопок
+function segHTML(id, items, cur) {
+  return `<div class="seg" id="${id}" role="radiogroup">${items.map(([v, t]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(cur)}">${esc(t)}</button>`).join('')}</div>`;
+}
+function bindSeg(id, fn) {
+  const el = $('#' + id);
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    $$('button', el).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    fn(b.dataset.v);
+  });
+}
+const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 14);

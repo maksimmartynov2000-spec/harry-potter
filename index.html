@@ -2,319 +2,3211 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-11-22·8c426d7d">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-build" content="2026-12-16·96b7d5b1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b1410">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Приложение">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Harry Potter">
+<meta name="application-name" content="Harry Potter">
 <meta name="format-detection" content="telephone=no">
-<title>Приложение</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Harry Potter</title>
 <!--
-  Шаблон небольшого веб-приложения. Всё в одном файле, без внешних библиотек.
-  Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py,
-  а приложение сравнивает её со свежим index.html на сайте и обновляется само (блок «Самообновление» ниже).
+  Harry Potter — «дурак» подкидной с переводом колодой с факультетами Хогвартса: против ботов, по Wi‑Fi и по интернету.
+  Личный фанатский проект, некоммерческий. Картинки колоды лежат на сайте только зашифрованными (deck/).
+  Этот файл собран из исходников в src/ командой python3 tools/build.py — руками его не править.
+  Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py.
 -->
 <style>
-  :root {
-    --bg: #f2f2f7;
-    --card: #ffffff;
-    --text: #1c1c1e;
-    --muted: #6c6c70;
-    --line: #d8d8de;
-    --accent: #1f8a4c;
-    --accent-text: #ffffff;
-    --field: #ffffff;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .06), 0 4px 16px rgba(0, 0, 0, .04);
-    --radius: 18px;
-    --gap: 20px;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #000000;
-      --card: #1c1c1e;
-      --text: #f2f2f7;
-      --muted: #a1a1a8;
-      --line: #38383c;
-      --accent: #30c26a;
-      --accent-text: #00210d;
-      --field: #2c2c2e;
-      --shadow: none;
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #000000;
-    --card: #1c1c1e;
-    --text: #f2f2f7;
-    --muted: #a1a1a8;
-    --line: #38383c;
-    --accent: #30c26a;
-    --accent-text: #00210d;
-    --field: #2c2c2e;
-    --shadow: none;
-    color-scheme: dark;
-  }
+/* ===================== Harry Potter — стили ===================== */
+:root {
+  --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
+  --bg: #f3ecdf; --ink: #22180c; --mut: #6d5f4a; --card: #fffaf1; --line: #e0d3bb;
+  --gold: #a87a26; --gold2: #d6ad5b; --btn: #7b1e24; --btnInk: #fff8ec; --warn: #9c1c22;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1210; --ink: #efe6d3; --mut: #a59a84; --card: #18201c; --line: #2b3630; --gold: #d9b25c; --gold2: #f1d58e; --btn: #d6ad5b; --btnInk: #1b1206; --warn: #e0656a; color-scheme: dark; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 var(--sans); -webkit-text-size-adjust: 100%; }
+body { min-height: 100dvh; }
+button { font: inherit; color: inherit; }
+h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
+[hidden] { display: none !important; }
 
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 19px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
-    -webkit-tap-highlight-color: transparent;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-  main {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 28px 20px 48px;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 28px;
-  }
-  h1 { font-size: 34px; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 22px; line-height: 1.25; margin: 0 0 12px; }
-  p { margin: 0 0 14px; }
-  p:last-child { margin-bottom: 0; }
-  .muted { color: var(--muted); }
+/* ---------- страницы меню ---------- */
+.page { min-height: 100dvh; padding: calc(var(--sat) + 14px) calc(var(--sar) + 16px) calc(var(--sab) + 24px) calc(var(--sal) + 16px); }
+.wrap { max-width: 560px; margin: 0 auto; }
+.crest { width: 104px; margin: 18px auto 6px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
+.crest svg { display: block; width: 100%; }
+.title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--gold); letter-spacing: .01em; }
+.lead { color: var(--mut); margin: 4px 0 22px; font-size: 17px; }
+.center { text-align: center; }
+.topbar { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 10px; flex-wrap: wrap; }
+.topbar h1 { font-size: 26px; margin: 0; flex: 1; }
+.back { width: 44px; height: 44px; border: 0; background: none; padding: 0; margin-left: -10px; display: grid; place-items: center; cursor: pointer; }
+.back svg { width: 26px; height: 26px; fill: none; stroke: var(--gold); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 0 14px; }
+.panel h2 { font-size: 20px; margin: 0 0 10px; }
+.panel p { margin: 0 0 10px; }
+.panel p:last-child { margin-bottom: 0; }
+.prose h2 { margin-top: 18px; color: var(--gold); }
+.prose h2:first-child { margin-top: 0; }
+.hint { color: var(--mut); font-size: 15px; margin: 8px 0 0; }
+.mbtns { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+.links { display: flex; justify-content: center; gap: 22px; margin-top: 8px; }
+.lnk { border: 0; background: none; color: var(--gold); font-size: 17px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+.btn { min-height: 52px; padding: 10px 18px; border-radius: 14px; border: 1px solid transparent; background: var(--btn); color: var(--btnInk); font-weight: 600; font-size: 17px; cursor: pointer; }
+.btn:disabled { opacity: .45; }
+.btn.sec { background: var(--card); color: var(--ink); border-color: var(--line); }
+.btn.ghost { background: transparent; color: var(--mut); }
+.btn.wide { width: 100%; }
+.btn.sm { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+.btn.warn { background: var(--warn); color: #fff; }
+.field { margin: 0 0 14px; }
+.field:last-child { margin-bottom: 0; }
+.field > label { display: block; font-size: 15px; color: var(--mut); margin: 0 0 6px; }
+input[type=text], textarea { width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 17px var(--sans); }
+input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0; }
+.codefield { text-transform: uppercase; letter-spacing: .25em; font-weight: 600; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { flex: 1 1 auto; min-height: 44px; padding: 6px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 15px; cursor: pointer; }
+.seg button[aria-checked=true] { background: var(--btn); color: var(--btnInk); border-color: transparent; font-weight: 600; }
+.felts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 440px) { .felts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.felts button { border: 2px solid transparent; border-radius: 14px; background: none; padding: 4px 2px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; cursor: pointer; }
+.felts button i { display: block; width: 100%; max-width: 56px; aspect-ratio: 1.3; border-radius: 10px; box-shadow: inset 0 0 0 2px rgba(214, 173, 91, .7); }
+.felts button span { font-size: 12px; color: var(--mut); line-height: 1.2; }
+.felts button[aria-pressed=true] { border-color: var(--gold); }
+.felt-gold i { background: radial-gradient(circle at 50% 40%, #24533b, #0b1d14); }
+.felt-g i { background: radial-gradient(circle at 50% 40%, #6e1a20, #250709); }
+.felt-s i { background: radial-gradient(circle at 50% 40%, #1d4f35, #061309); box-shadow: inset 0 0 0 2px #c0c6c9 !important; }
+.felt-r i { background: radial-gradient(circle at 50% 40%, #233a78, #0a1028); box-shadow: inset 0 0 0 2px #c48a4e !important; }
+.felt-h i { background: radial-gradient(circle at 50% 40%, #6b5216, #1d1406); }
+.lock .panel { margin-top: 8px; }
+.loadbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 30px 0 10px; }
+.loadbar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
 
-  .card {
-    background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 24px;
-    margin-bottom: var(--gap);
-  }
+/* сетевые экраны */
+.code { font: 700 44px/1.1 var(--sans); letter-spacing: .22em; text-align: center; color: var(--gold); margin: 4px 0; }
+.plist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.pli { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.pli b { flex: 1; font-weight: 600; }
+.tag { font-size: 13px; color: var(--mut); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #3aa35b; flex: none; display: inline-block; }
+.dot.off { background: #c0453f; }
+.dot.wait { background: #d29a2f; }
+.netst { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
+.qrbox { background: #fff; border-radius: 12px; padding: 8px; max-width: 280px; margin: 8px auto 12px; }
+.qrbox svg { display: block; width: 100%; height: auto; }
+.codein { min-height: 90px; font: 13px/1.3 ui-monospace, Menlo, monospace; margin: 8px 0; word-break: break-all; }
+.cam { width: 100%; max-height: 50vh; border-radius: 12px; background: #000; margin: 8px 0; object-fit: cover; }
 
-  button, input, textarea, select { font: inherit; color: inherit; }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 52px;
-    padding: 12px 24px;
-    border: 0;
-    border-radius: 14px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .btn:active { opacity: .75; }
-  .btn.ghost { background: transparent; color: var(--accent); padding: 12px 14px; }
-  .btn.wide { width: 100%; }
+/* окно снизу */
+.veil { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 900; }
+.sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 100%); max-height: 88dvh; overflow: auto; z-index: 901;
+  background: var(--card); color: var(--ink); border-radius: 22px 22px 0 0; padding: 20px calc(var(--sar) + 18px) calc(var(--sab) + 20px) calc(var(--sal) + 18px); box-shadow: 0 -10px 40px rgba(0, 0, 0, .3); }
+.sheet h2 { margin: 0 0 12px; font-size: 22px; }
+.sheet .acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.sheet .mbtns { margin-top: 14px; }
+.sheet.zoomsh { top: 0; bottom: 0; left: 0; transform: none; width: 100%; max-height: none; border-radius: 0; background: rgba(6, 9, 8, .94); color: #f2e8d2; display: grid; place-items: center; padding: calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px); }
+.zoom { display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; justify-content: center; }
+.zoom img { max-height: calc(100dvh - var(--sat) - var(--sab) - 90px); max-width: 100%; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.zoom p { margin: 0; text-align: center; display: flex; flex-direction: column; }
+.zoom p b { font-family: var(--serif); font-size: 20px; color: #f1d58e; }
+.zoom p span { font-size: 15px; color: #c9bea7; }
+.toast { position: fixed; left: 50%; top: calc(var(--sat) + 12px); transform: translateX(-50%); z-index: 1000; background: rgba(20, 18, 14, .92); color: #f6ecd8; padding: 10px 16px; border-radius: 14px; font-size: 15px; max-width: calc(100% - 32px); text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); pointer-events: none; }
 
-  .theme {
-    display: inline-flex;
-    background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 3px;
-    flex-shrink: 0;
-  }
-  .theme button {
-    border: 0;
-    background: transparent;
-    min-width: 44px;
-    min-height: 40px;
-    border-radius: 9px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--muted);
-  }
-  .theme svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .theme svg .fill { fill: currentColor; stroke: none; }
-  .theme button[aria-pressed="true"] { color: var(--text); }
-  .theme button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+/* плашка обновления */
+#updbar { position: fixed; left: 50%; bottom: calc(var(--sab) + 12px); transform: translateX(-50%); z-index: 950; display: flex; align-items: center; gap: 10px;
+  background: #1b1712; color: #f4ead6; border: 1px solid #5a4a2c; border-radius: 16px; padding: 8px 8px 8px 14px; width: min(460px, calc(100% - 24px)); box-shadow: 0 8px 26px rgba(0, 0, 0, .4); }
+#updbar span { flex: 1; display: flex; flex-direction: column; font-size: 15px; }
+#updbar small { font-size: 13px; color: #bfb29a; }
+#updbar .btn { min-height: 44px; background: #d6ad5b; color: #1b1206; }
+#updbar .x { width: 44px; height: 44px; border: 0; background: none; color: #bfb29a; font-size: 18px; cursor: pointer; }
 
-  label { display: block; font-weight: 600; margin-bottom: 8px; }
-  textarea, input[type="text"] {
-    display: block;
-    width: 100%;
-    background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px 16px;
-    font-size: 19px; /* не меньше 16px — иначе iPhone приближает поле при вводе */
-    outline: none;
-  }
-  textarea { min-height: 140px; resize: vertical; }
-  textarea:focus, input:focus { border-color: var(--accent); }
+/* ---------- стол ---------- */
+body.ingame { overflow: hidden; overscroll-behavior: none; background: #0b1410; }
+body.ingame #app { position: fixed; inset: 0; }
+.tbl { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #f1e7d0; font-family: var(--sans);
+  --felt1: #1f4a35; --felt2: #0a1a12; --trim: #d6ad5b; }
+body[data-felt=g] .tbl { --felt1: #6a1a20; --felt2: #1e0608; --trim: #e0b25a; }
+body[data-felt=s] .tbl { --felt1: #1b4a32; --felt2: #050f09; --trim: #c7cdd1; }
+body[data-felt=r] .tbl { --felt1: #22377a; --felt2: #080d22; --trim: #cf9758; }
+body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
+.tbl::before { content: ""; position: absolute; inset: 0; background:
+  radial-gradient(ellipse at 50% 45%, var(--felt1) 0%, color-mix(in srgb, var(--felt1) 55%, var(--felt2)) 45%, var(--felt2) 100%); }
+.tbl::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+#zones, #cards, #lbl { position: absolute; inset: 0; }
+#cards { z-index: 2; }
+#lbl { z-index: 3; pointer-events: none; }
+#zones { z-index: 1; pointer-events: none; }
 
-  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-  .btn.big { font-size: 32px; font-weight: 500; min-width: 64px; padding: 6px 16px; }
-  .counter { font-size: 56px; font-weight: 700; line-height: 1; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.cd { position: absolute; border-radius: 5.2% / 3.6%; transform-origin: 50% 50%; will-change: transform; cursor: grab;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
+.cd .in { position: absolute; inset: 0; transform-style: preserve-3d; border-radius: inherit; }
+.cd img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; }
+.cd .b { transform: rotateY(180deg); background: #1a1d24; }
+.cd.down .in { transform: rotateY(180deg); }
+.cd.down .f { visibility: hidden; }
+.cd.sel { box-shadow: 0 0 0 2px var(--trim), 0 0 18px 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
+.cd.drag { z-index: 300 !important; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); cursor: grabbing; }
+.cd.on { box-shadow: 0 0 0 3px var(--trim), 0 0 24px 4px color-mix(in srgb, var(--trim) 80%, transparent); }
+.cd.ghost { opacity: .42; box-shadow: none; }
+.cd.opp { box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 
-  footer { text-align: center; font-size: 15px; color: var(--muted); margin-top: 32px; }
+.zf, .zd, .zh { position: absolute; border-radius: 18px; transition: box-shadow .15s, background .15s; }
+.zf.on { background: color-mix(in srgb, var(--trim) 10%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 55%, transparent); }
+.zd { border: 1.5px dashed color-mix(in srgb, var(--trim) 35%, transparent); display: grid; place-items: center; }
+.zd span { font-size: 12px; color: color-mix(in srgb, var(--trim) 55%, transparent); letter-spacing: .08em; text-transform: uppercase; }
+.zd.on { background: color-mix(in srgb, var(--trim) 16%, transparent); border-color: var(--trim); }
+.zh.on { background: linear-gradient(to top, color-mix(in srgb, var(--trim) 22%, transparent), transparent); }
 
-  /* плашка «Вышла новая версия» */
-  #updbar {
-    position: fixed;
-    left: 50%;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    width: min(560px, calc(100% - 32px));
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 12px 12px 20px;
-    background: var(--card);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
-    z-index: 100;
-  }
-  #updbar span { flex: 1; line-height: 1.3; }
-  #updbar small { display: block; color: var(--muted); font-size: 15px; }
-  #updbar .btn { min-height: 46px; padding: 10px 18px; }
-  #updbar .x { border: 0; background: transparent; color: var(--muted); font-size: 22px; min-width: 44px; min-height: 44px; cursor: pointer; }
-
-  #toast {
-    position: fixed;
-    left: 50%;
-    top: calc(16px + env(safe-area-inset-top));
-    transform: translateX(-50%);
-    max-width: calc(100% - 32px);
-    padding: 12px 20px;
-    border-radius: 14px;
-    background: var(--text);
-    color: var(--bg);
-    font-size: 17px;
-    z-index: 101;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .25s;
-  }
-  #toast.on { opacity: 1; }
-
-  @media (min-width: 700px) {
-    main { padding-top: 48px; }
-    h1 { font-size: 40px; }
-    .card { padding: 32px; }
-  }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.seat { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; display: block; }
+.seat .nm { position: absolute; left: 0; right: 0; top: 0; }
+.seat .nm, .mebar .nm { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.seat .nm b, .mebar .nm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.tag { font-style: normal; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 8px; text-shadow: none; }
+.tbl .tag { color: #1a1206; background: #e8dcc0; }
+.tbl .tag.att { background: var(--trim); }
+.tbl .tag.def { background: #f3eee2; }
+.tbl .tag.out { background: rgba(255, 255, 255, .25); color: #fff; }
+.tbl .tag.off { background: #c0453f; color: #fff; }
+.tbl .tag.say { display: inline-block; background: #f0c75a; color: #1a1206; animation: pop .25s cubic-bezier(.2, .8, .3, 1.3); }
+.seat .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 4px; z-index: 20; }
+.seat .row .tag { box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.seat .cnt { min-width: 26px; height: 22px; padding: 0 7px; border-radius: 11px; background: rgba(10, 10, 10, .78); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } }
+.dcnt { position: absolute; text-align: center; font-size: 13px; font-weight: 600; color: var(--trim); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.mebar { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.mebar .nm { justify-content: flex-start; min-width: 0; }
+.mebar .mb { display: flex; gap: 8px; pointer-events: auto; }
+.tbl .btn.sm { min-height: 32px; padding: 3px 16px; border-radius: 16px; background: var(--trim); color: #1a1206; font-size: 14px; }
+.tbl .ico { min-width: 44px; height: 32px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--trim) 50%, transparent); background: rgba(0, 0, 0, .25); color: var(--trim); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 10px; }
+.gmenu { position: absolute; z-index: 5; left: calc(var(--sal) + 6px); top: calc(max(var(--sat), 6px) + 2px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .28); display: grid; place-items: center; cursor: pointer; }
+.gmenu svg { width: 22px; height: 22px; fill: none; stroke: var(--trim); stroke-width: 2; stroke-linecap: round; }
+.pop { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(16, 14, 10, .94); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); border: 1px solid rgba(214, 173, 91, .35); }
+.pop .btn { min-height: 46px; min-width: 170px; background: #f3ead6; color: #1a1206; }
+.pop .btn.warn { background: #b3262d; color: #fff; }
+.banner { position: absolute; z-index: 30; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
+  background: rgba(12, 10, 7, .9); border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); border-radius: 20px; padding: 14px 24px; max-width: calc(100% - 40px); text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+.banner b { font-family: var(--serif); font-size: 28px; color: var(--trim); line-height: 1.15; }
+.banner span { font-size: 15px; color: #e6dbc3; }
+.banner.ok b { color: #f4d77d; }
+.banner.no b { color: #e6dbc3; }
+.endov { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(0, 0, 0, .35); }
+.endbox { background: rgba(14, 12, 9, .95); border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); border-radius: 22px; padding: 22px 24px; text-align: center; width: min(380px, calc(100% - 40px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.endbox h2 { margin: 0 0 6px; font-size: 30px; color: var(--trim); }
+.endbox p { margin: 0 0 16px; color: #d8ccb2; }
+.endbox .acts { display: flex; flex-direction: column; gap: 10px; }
+.endbox .btn { background: var(--trim); color: #1a1206; }
+.endbox .btn.sec { background: transparent; color: #f1e7d0; border-color: rgba(255, 255, 255, .25); }
+.endbox .hint { color: #bfb29a; }
+.wait-note { position: absolute; z-index: 25; left: 50%; top: calc(max(var(--sat), 6px) + 56px); transform: translateX(-50%); background: rgba(150, 40, 40, .9); color: #fff; font-size: 14px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Приложение</h1>
-    <div class="theme" role="group" aria-label="Тема">
-      <button type="button" data-theme-set="auto" title="Как в системе" aria-label="Как в системе"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" class="fill"/></svg></button>
-      <button type="button" data-theme-set="light" title="Светлая" aria-label="Светлая"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button>
-      <button type="button" data-theme-set="dark" title="Тёмная" aria-label="Тёмная"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
-    </div>
-  </header>
-
-  <section class="card">
-    <h2>Здравствуйте!</h2>
-    <p>Это стартовое приложение из шаблона. Замените этот текст и примеры ниже на своё.</p>
-    <p class="muted">Добавьте на экран «Домой»: «Поделиться» → «На экран „Домой“».</p>
-  </section>
-
-  <section class="card">
-    <h2>Счётчик</h2>
-    <div class="row">
-      <button type="button" class="btn big" id="minus" aria-label="Меньше">−</button>
-      <div class="counter" id="count" aria-live="polite">0</div>
-      <button type="button" class="btn big" id="plus" aria-label="Больше">+</button>
-      <button type="button" class="btn ghost" id="reset">Сбросить</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Заметка</h2>
-    <label for="note">Сохраняется на этом устройстве</label>
-    <textarea id="note" placeholder="Напишите что-нибудь…"></textarea>
-    <p class="muted" style="margin-top:12px">Пока вы печатаете, приложение не обновится само — покажет кнопку «Обновить».</p>
-  </section>
-
-  <footer>Версия <span id="ver"></span> · <button type="button" class="btn ghost" id="checkupd" style="min-height:44px;font-size:15px;padding:6px 10px">проверить обновление</button></footer>
-</main>
-<div id="toast" role="status" aria-live="polite"></div>
-
+<div id="app"></div>
+<div class="veil" id="veil" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
+/* ===== js/00-core.js ===== */
+// ===================== ОСНОВА: карты, случайные числа, мелочи =====================
+// Карта — строка: масть (g — Гриффиндор, s — Слизерин, r — Когтевран, h — Пуффендуй) и достоинство
+// 2…14 (11 — валет, 12 — дама, 13 — король, 14 — туз). Например, 'r12' — дама Когтеврана.
+
+const SUITS = ['g', 's', 'r', 'h'];
+const SUIT = {
+  g: { name: 'Гриффиндор', gen: 'Гриффиндора', color: '#9c1c22' },
+  s: { name: 'Слизерин', gen: 'Слизерина', color: '#1f5e3a' },
+  r: { name: 'Когтевран', gen: 'Когтеврана', color: '#22346e' },
+  h: { name: 'Пуффендуй', gen: 'Пуффендуя', color: '#b8860b' },
+};
+const RANK_WORD = { 11: 'валет', 12: 'дама', 13: 'король', 14: 'туз' };
+const RANK_MARK = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+// подписи на картах колоды — для крупного просмотра
+const ART = {
+  g: ['Шарф Гриффиндора', 'Летающий «Форд Англия»', 'Крыса Короста', 'Кот Живоглот', 'Гостиная Гриффиндора', 'Метла «Молния»', 'Букля', 'Карта Мародёров', 'Мантия-невидимка', 'Золотой снитч', 'Феникс Фоукс', 'Распределяющая шляпа', 'Меч Гриффиндора'],
+  s: ['Феликс Фелицис', 'Маска Пожирателя смерти', 'Кикимер', 'Проклятое ожерелье', 'Гостиная Слизерина', 'Исчезательный шкаф', 'Чёрная метка', 'Тайная комната', 'Кольцо Мраксов', 'Дневник Тома Реддла', 'Нагайна', 'Василиск', 'Медальон Слизерина'],
+  r: ['Лавка Олливандера', 'Чашка для гадания', 'Запретная секция', 'Письмо из Хогвартса', 'Очки Полумны', 'Хрустальный шар', 'Волшебные шахматы', 'Астрономическая башня', 'Зеркало Еиналеж', 'Маховик времени', 'Фестрал', 'Омут памяти', 'Диадема Когтевран'],
+  h: ['Золотое яйцо', 'Сливочное пиво', 'Дьявольские силки', 'Шоколадная лягушка', 'Клювокрыл', 'Пушок', 'Гремучая ива', 'Добби', 'Венгерская хвосторога', 'Мандрагора', 'Нюхлер', 'Кубок Трёх волшебников', 'Чаша Пуффендуй'],
+};
+
+const suitOf = (c) => c[0];
+const rankOf = (c) => +c.slice(1);
+const rankWord = (r) => RANK_WORD[r] || String(r);
+const cardName = (c) => `${rankWord(rankOf(c))} ${SUIT[suitOf(c)].gen}`;
+const artName = (c) => ART[suitOf(c)][rankOf(c) - 2];
+
+function makeDeck(size) {
+  const lo = size === 52 ? 2 : 6, out = [];
+  for (const s of SUITS) for (let r = lo; r <= 14; r++) out.push(s + r);
+  return out;
+}
+
+// бьёт ли карта b карту a при козыре ts
+function beats(b, a, ts) {
+  const sb = suitOf(b), sa = suitOf(a);
+  if (sb === sa) return rankOf(b) > rankOf(a);
+  return sb === ts;
+}
+
+// ---------- случайные числа по зерну (состояние хранится в партии) ----------
+function rngNext(o) {
+  let t = (o.rs = (o.rs + 0x6D2B79F5) >>> 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function shuffleWith(o, a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rngNext(o) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const newSeed = () => (typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296)) >>> 0;
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+function plural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+/* ===== js/03-lock.js ===== */
+// ===================== ЗАМОК КОЛОДЫ =====================
+// Картинки колоды лежат на сайте зашифрованными (AES-GCM, ключ — PBKDF2-SHA-256 из ответов на два вопроса).
+// Ответы приводятся к одному виду: регистр, «ё/е», пробелы, «на», «улица» и окончания названия улицы не важны —
+// «Садовая» и «на Садовой» дают один ключ. Пароль нигде не хранится: на устройстве остаётся только ключ.
+// deck/key.json — соль, число повторов и проверочная строка; deck/m.bin и deck/l.bin — колода (стол и крупный просмотр).
+// Внутри расшифрованного файла: 4 байта — длина заголовка, заголовок JSON {id: [смещение, длина]}, потом картинки подряд.
+
+const LOCK_Q = ['Как звали нашего кролика?', 'В каком доме мы жили, когда он появился?'];
+const LOCK_CHECK = 'hp-durak-deck';
+
+function lockNorm(a, b) {
+  const base = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const first = base(a).replace(/ /g, '');
+  let w = base(b).split(' ').filter((x) => x && !['на', 'в', 'во', 'по', 'ул', 'улица', 'улице', 'улицу', 'дом', 'доме', 'проспект', 'проспекте', 'пр', 'шоссе'].includes(x)).join('');
+  w = w.replace(/(ой|ая|ей|ий|ый|ую|ое|ом|ем|ой)$/, '');
+  return first + '|' + w;
+}
+
+async function lockKey(a, b, salt, iterations) {
+  const subtle = crypto.subtle;
+  const base = await subtle.importKey('raw', new TextEncoder().encode(lockNorm(a, b)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256);
+  return new Uint8Array(bits);
+}
+const lockAes = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+async function lockSeal(raw, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await lockAes(raw), bytes));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}
+async function lockOpen(raw, bytes) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, await lockAes(raw), bytes.subarray(12)));
+}
+
+function packDeck(files) {   // files: {id: Uint8Array}
+  const head = {}; let off = 0;
+  for (const [id, b] of Object.entries(files)) { head[id] = [off, b.length]; off += b.length; }
+  const hb = new TextEncoder().encode(JSON.stringify(head));
+  const out = new Uint8Array(4 + hb.length + off);
+  new DataView(out.buffer).setUint32(0, hb.length);
+  out.set(hb, 4);
+  let o = 4 + hb.length;
+  for (const b of Object.values(files)) { out.set(b, o); o += b.length; }
+  return out;
+}
+function unpackDeck(bytes) {
+  const hl = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
+  const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + hl)));
+  const out = {};
+  for (const [id, [o, n]] of Object.entries(head)) out[id] = bytes.subarray(4 + hl + o, 4 + hl + o + n);
+  return out;
+}
+const b64e = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/* ===== js/10-engine.js ===== */
+// ===================== СТОЛ: партия «дурака» как в жизни =====================
+// Приложение не водит игроков за руку: кто угодно может взять карту из колоды, положить карту на стол, покрыть,
+// отправить стол в бито или забрать себе. Правила не запрещают действие, а только запоминают нарушение.
+// Нарушение можно поймать, пока не начался следующий круг: «Не по правилам!» на карте стола или «Жульничает!» на игроке.
+// Пойманный забирает всё со стола (стол пуст — берёт одну штрафную), а само нарушение отменяется (лишняя карта — в колоду,
+// сброшенная — обратно в руку). Ошибся с обвинением — сам берёт штрафную.
+//
+// Правила: подкидной с переводом (переводить можно с первого круга, только выложив карту того же достоинства),
+// в первом отбое не больше 5 пар, дальше не больше 6 и не больше, чем карт у отбивающегося; подкидывают соседи
+// отбивающегося; первым ходит тот, у кого младший козырь.
+//
+// Партия G — простой JSON: сохраняется целиком, по зерну тасуется одинаково.
+
+const GAME_V = 1;
+const HAND = 6;
+
+const VIO_TEXT = {
+  turn: 'ход не в свою очередь',
+  rank: 'подкинута карта не того достоинства',
+  limit: 'подкинуто больше, чем можно',
+  beat: 'карта не бьёт',
+  transfer: 'перевод не по правилам',
+  bito: 'в бито ушли непобитые карты',
+  dump: 'карта тайком сброшена в бито',
+  extra: 'лишняя карта из колоды',
+  order: 'карта из колоды без очереди',
+  mid: 'карта из колоды посреди круга',
+  under: 'не добраны карты из колоды',
+};
+// нарушения, которые видны прямо на столе
+const VIO_TABLE = new Set(['turn', 'rank', 'limit', 'beat', 'transfer']);
+
+function newGame(opt) {
+  const size = opt.size === 52 ? 52 : 36;
+  const G = {
+    v: GAME_V, seed: opt.seed >>> 0 || newSeed(), rs: 0, size,
+    players: opt.players.map((p) => ({ name: p.name, bot: p.bot || 0, hand: [], place: 0, say: '' })),
+    deck: [], disc: [], table: [],
+    att: null, def: null, started: false, open: false, rid: 0, bitos: 0,
+    owe: {}, order: [], vio: [], vn: 0, ev: [], evn: 0,
+    phase: 'play', fool: null, places: 0, at: 0,
+  };
+  G.rs = G.seed;
+  G.deck = shuffleWith(G, makeDeck(size));
+  G.trump = G.deck[0];            // нижняя карта колоды лежит лицом вверх
+  G.ts = suitOf(G.trump);
+  G.order = G.players.map((_, i) => i);
+  return G;
+}
+
+const gameOk = (G) => !!G && G.v === GAME_V && Array.isArray(G.players) && Array.isArray(G.deck);
+const handOf = (G, pid) => G.players[pid].hand;
+// в игре: есть карты на руке или в колоде (вышедшие пропускаются при смене ролей)
+const inGame = (G, pid) => G.players[pid].hand.length > 0 || G.deck.length > 0;
+function nextIn(G, pid) {
+  const n = G.players.length;
+  for (let k = 1; k <= n; k++) { const q = (pid + k) % n; if (inGame(G, q)) return q; }
+  return pid;
+}
+function prevIn(G, pid) {
+  const n = G.players.length;
+  for (let k = 1; k <= n; k++) { const q = (pid - k + n) % n; if (inGame(G, q)) return q; }
+  return pid;
+}
+const tableLimit = (G) => (G.bitos === 0 ? 5 : 6);
+const uncovered = (G) => G.table.filter((p) => !p.d);
+const tableRanks = (G) => { const s = new Set(); for (const p of G.table) { s.add(rankOf(p.a)); if (p.d) s.add(rankOf(p.d)); } return s; };
+const tableCards = (G) => { const out = []; for (const p of G.table) { out.push(p.a); if (p.d) out.push(p.d); } return out; };
+// кто может подкидывать: тот, кто начал круг, и соседи отбивающегося
+function attackers(G) {
+  if (G.def == null) return [];
+  const s = new Set([G.att, prevIn(G, G.def), nextIn(G, G.def)]);
+  s.delete(G.def);
+  return [...s];
+}
+// младший козырь: кто должен ходить первым в партии
+function lowestTrumpHolder(G) {
+  let best = null, br = 99;
+  G.players.forEach((p, i) => { for (const c of p.hand) if (suitOf(c) === G.ts && rankOf(c) < br) { br = rankOf(c); best = i; } });
+  return best;
+}
+
+function ev(G, e) {
+  e.n = ++G.evn;
+  G.ev.push(e);
+  if (G.ev.length > 40) G.ev.shift();
+}
+function addVio(G, pid, k, extra) {
+  const v = Object.assign({ id: ++G.vn, p: pid, k, rd: G.rid, caught: 0 }, extra || {});
+  G.vio.push(v);
+  if (G.vio.length > 60) G.vio = G.vio.filter((x) => x.rd >= G.rid - 1);
+  return v;
+}
+// поймать можно, пока не начался следующий круг
+const catchable = (G, v) => !v.caught && !v.off && (v.rd === G.rid || (v.rd === G.rid - 1 && !G.open));
+const openVio = (G, pid) => G.vio.filter((v) => v.p === pid && catchable(G, v));
+
+// сколько карт ещё должен добрать игрок перед кругом (по очереди добора, сколько хватит колоды)
+function owedNow(G) {
+  const owe = {};
+  let left = G.deck.length;
+  for (const q of G.order) {
+    const need = Math.max(0, HAND - G.players[q].hand.length);
+    const k = Math.min(need, left);
+    if (k > 0) owe[q] = k;
+    left -= k;
+  }
+  return owe;
+}
+// добор закончен: всем, кому положено, хватило — никто ничего не должен
+const drawDone = (G) => Object.keys(owedNow(G)).length === 0;
+
+// ---------- действия ----------
+// a: {t:'draw'} | {t:'play', c} | {t:'cover', c, on} | {t:'back', c} | {t:'bito'} | {t:'take'} | {t:'dump', c}
+//    | {t:'acc', w} (на игрока) | {t:'acc', c} (на карту стола) | {t:'say', s}
+function act(G, pid, a) {
+  if (!G || G.phase !== 'play') return { ok: false, why: 'Партия закончена' };
+  const P = G.players[pid];
+  if (!P || !a) return { ok: false, why: 'Нет такого игрока' };
+  G.at = Date.now();
+  switch (a.t) {
+    case 'draw': return doDraw(G, pid);
+    case 'play': return doPlay(G, pid, a.c);
+    case 'cover': return doCover(G, pid, a.c, a.on);
+    case 'back': return doBack(G, pid, a.c);
+    case 'bito': return doBito(G, pid);
+    case 'take': return doTake(G, pid);
+    case 'dump': return doDump(G, pid, a.c);
+    case 'acc': return doAccuse(G, pid, a);
+    case 'say': P.say = a.s === 'take' ? 'take' : ''; ev(G, { k: 'say', p: pid, s: P.say }); return { ok: true };
+    default: return { ok: false, why: 'Неизвестное действие' };
+  }
+}
+
+function doDraw(G, pid) {
+  if (!G.deck.length) return { ok: false, why: 'Колода пуста' };
+  const hand = handOf(G, pid);
+  let k = null;
+  if (G.open && G.table.length) {
+    if (G.owe[pid] > 0) G.owe[pid]--; else k = 'mid';
+  } else if (hand.length >= HAND) k = 'extra';
+  else {
+    // очередь добора: кто раньше по очереди и ещё не добрал — тому и карты
+    let need = 0;
+    for (const q of G.order) { if (q === pid) break; need += Math.max(0, HAND - G.players[q].hand.length); }
+    if (G.deck.length <= need) k = 'order';
+  }
+  const c = G.deck.pop();
+  hand.push(c);
+  if (k) addVio(G, pid, k, { c });
+  ev(G, { k: 'draw', p: pid, from: 'deck', to: 'h', cs: [c], hid: 1 });
+  // колода кончилась: кто остался без карт — вышел, роли переходят к оставшимся
+  if (!G.deck.length) checkEnd(G);
+  return { ok: true, c };
+}
+
+// начать круг: первая карта на пустой стол
+function startRound(G, pid) {
+  if (!G.started) {
+    const low = lowestTrumpHolder(G);
+    G.started = true;
+    if (low != null && low !== pid) return 'turn';
+  } else if (pid !== G.att) return 'turn';
+  return null;
+}
+
+function doPlay(G, pid, c) {
+  const hand = handOf(G, pid);
+  const i = hand.indexOf(c);
+  if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
+  const ks = [];
+  let tr = null, st = null;
+  if (!G.table.length) {
+    // новый круг (запоминаем, как было: передумал и забрал карту — всё вернётся)
+    st = { att: G.att, def: G.def, started: G.started, owe: G.owe };
+    const owe = owedNow(G);
+    const k = startRound(G, pid);
+    if (k) ks.push(k);
+    G.att = pid; G.def = nextIn(G, pid);
+    G.open = true;
+    G.owe = owe;
+  } else if (pid === G.def) {
+    // перевод: та же карта, ничего ещё не покрыто, хватает места и карт у следующего
+    const r = rankOf(c);
+    const nd = nextIn(G, pid);
+    const ok = G.table.every((p) => !p.d && rankOf(p.a) === r) && G.table.length + 1 <= tableLimit(G) && handOf(G, nd).length >= G.table.length + 1 && nd !== pid;
+    if (!ok) ks.push('transfer');
+    tr = { att: G.att, def: G.def };
+    G.att = pid; G.def = nd;
+  } else {
+    if (!attackers(G).includes(pid)) ks.push('turn');
+    if (!tableRanks(G).has(rankOf(c))) ks.push('rank');
+    if (G.table.length + 1 > tableLimit(G) || uncovered(G).length + 1 > handOf(G, G.def).length) ks.push('limit');
+  }
+  if (G.owe[pid] > 0) ks.push('under');
+  hand.splice(i, 1);
+  const pair = { a: c, ap: pid, d: null, dp: null };
+  if (tr) pair.tr = tr;
+  if (st) pair.st = st;
+  G.table.push(pair);
+  for (const k of ks) addVio(G, pid, k, { c, under: k === 'under' ? G.owe[pid] : undefined });
+  if (ks.includes('under')) G.owe[pid] = 0; // одно нарушение на круг
+  ev(G, { k: tr ? 'transfer' : 'play', p: pid, from: 'h', to: 'table', cs: [c] });
+  return { ok: true };
+}
+
+function doCover(G, pid, c, on) {
+  const hand = handOf(G, pid);
+  const i = hand.indexOf(c);
+  if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
+  const pair = G.table.find((p) => p.a === on);
+  if (!pair) return { ok: false, why: 'Этой карты уже нет на столе' };
+  if (pair.d) return { ok: false, why: 'Карта уже покрыта' };
+  const ks = [];
+  if (pid !== G.def) ks.push('turn');
+  if (!beats(c, on, G.ts)) ks.push('beat');
+  if (G.owe[pid] > 0) { ks.push('under'); }
+  hand.splice(i, 1);
+  pair.d = c; pair.dp = pid;
+  for (const k of ks) addVio(G, pid, k, { c });
+  if (ks.includes('under')) G.owe[pid] = 0;
+  ev(G, { k: 'cover', p: pid, from: 'h', to: 'table', cs: [c], on });
+  return { ok: true };
+}
+
+// передумал: забрать свою карту со стола (покрывающую — всегда, атакующую — пока её не покрыли)
+function doBack(G, pid, c) {
+  const idx = G.table.findIndex((p) => p.a === c || p.d === c);
+  if (idx < 0) return { ok: false, why: 'Этой карты нет на столе' };
+  const pair = G.table[idx];
+  if (pair.d === c) {
+    if (pair.dp !== pid) return { ok: false, why: 'Это не ваша карта' };
+    pair.d = null; pair.dp = null;
+  } else {
+    if (pair.ap !== pid) return { ok: false, why: 'Это не ваша карта' };
+    if (pair.d) return { ok: false, why: 'Карту уже покрыли' };
+    G.table.splice(idx, 1);
+    if (pair.tr) { G.att = pair.tr.att; G.def = pair.tr.def; }
+    if (!G.table.length) {
+      // круг не начался: роли и очередь — как были
+      G.open = false;
+      if (pair.st) { G.att = pair.st.att; G.def = pair.st.def; G.started = pair.st.started; G.owe = pair.st.owe; }
+    }
+  }
+  handOf(G, pid).push(c);
+  // нарушения, связанные с этой картой, отменяются
+  for (const v of G.vio) if (v.c === c && v.rd === G.rid && !v.caught) v.off = 1;
+  ev(G, { k: 'back', p: pid, from: 'table', to: 'h', cs: [c] });
+  return { ok: true };
+}
+
+function endRound(G, kind, who) {
+  const pa = G.att, pd = G.def;
+  // очередь добора: начавший круг, потом остальные по кругу, отбивающийся последним
+  const n = G.players.length, order = [];
+  if (pa != null) for (let k = 0; k < n; k++) { const q = (pa + k) % n; if (q !== pd) order.push(q); }
+  if (pd != null) order.push(pd);
+  G.order = order.length ? order : G.players.map((_, i) => i);
+  for (const p of G.players) p.say = '';
+  if (kind === 'bito') {
+    G.bitos++;
+    G.att = inGame(G, pd) ? pd : nextIn(G, pd);
+  } else {
+    G.att = nextIn(G, who);
+  }
+  G.def = nextIn(G, G.att);
+  G.rid++;
+  G.open = false;
+  G.owe = {};
+  checkEnd(G);
+}
+
+function doBito(G, pid) {
+  if (!G.table.length) return { ok: false, why: 'Стол пуст' };
+  const cs = tableCards(G);
+  const open = uncovered(G).length > 0;
+  G.disc.push(...cs);
+  G.table = [];
+  ev(G, { k: 'bito', p: pid, from: 'table', to: 'disc', cs });
+  endRound(G, 'bito', pid);
+  if (open) addVio(G, pid, 'bito', { cs, rd: G.rid - 1 });
+  return { ok: true };
+}
+
+function doTake(G, pid) {
+  if (!G.table.length) return { ok: false, why: 'Стол пуст' };
+  const cs = tableCards(G);
+  const wrong = pid !== G.def;
+  handOf(G, pid).push(...cs);
+  G.table = [];
+  ev(G, { k: 'take', p: pid, from: 'table', to: 'h', cs });
+  endRound(G, 'take', pid);
+  if (wrong) addVio(G, pid, 'turn', { rd: G.rid - 1 });
+  return { ok: true };
+}
+
+function doDump(G, pid, c) {
+  const hand = handOf(G, pid);
+  const i = hand.indexOf(c);
+  if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
+  hand.splice(i, 1);
+  G.disc.push(c);
+  addVio(G, pid, 'dump', { c });
+  ev(G, { k: 'dump', p: pid, from: 'h', to: 'disc', cs: [c], hid: 1 });
+  checkEnd(G);
+  return { ok: true };
+}
+
+// штрафная карта: из колоды, а если она пуста — из бито
+function penalty(G, pid) {
+  if (G.deck.length) { const c = G.deck.pop(); handOf(G, pid).push(c); ev(G, { k: 'pen', p: pid, from: 'deck', to: 'h', cs: [c], hid: 1 }); return c; }
+  if (G.disc.length) { const c = G.disc.pop(); handOf(G, pid).push(c); ev(G, { k: 'pen', p: pid, from: 'disc', to: 'h', cs: [c], hid: 1 }); return c; }
+  return null;
+}
+
+function doAccuse(G, pid, a) {
+  let who, found;
+  if (a.c != null) {
+    const pair = G.table.find((p) => p.a === a.c || p.d === a.c);
+    if (!pair) return { ok: false, why: 'Этой карты уже нет на столе' };
+    who = pair.d === a.c ? pair.dp : pair.ap;
+    if (who === pid) return { ok: false, why: 'Это ваша карта' };
+    found = G.vio.filter((v) => v.c === a.c && v.p === who && VIO_TABLE.has(v.k) && catchable(G, v));
+  } else {
+    who = +a.w;
+    if (!(who >= 0 && who < G.players.length) || who === pid) return { ok: false, why: 'Нельзя' };
+    found = openVio(G, who);
+  }
+  if (!found.length) {
+    const c = penalty(G, pid);
+    ev(G, { k: 'acc', p: pid, w: who, ok: 0, pen: c ? 1 : 0, on: a.c || null });
+    return { ok: true, caught: false };
+  }
+  catchVio(G, pid, who);
+  return { ok: true, caught: true };
+}
+
+// поймали: все открытые нарушения игрока отменяются, он забирает стол (или берёт штрафную)
+function catchVio(G, by, who) {
+  const list = openVio(G, who);
+  const hand = handOf(G, who);
+  let got = false;
+  for (const v of list) {
+    v.caught = 1;
+    if (v.k === 'dump' && G.disc.includes(v.c)) {
+      G.disc.splice(G.disc.lastIndexOf(v.c), 1); hand.push(v.c);
+      ev(G, { k: 'ret', p: who, from: 'disc', to: 'h', cs: [v.c] });
+    } else if ((v.k === 'extra' || v.k === 'order' || v.k === 'mid') && hand.includes(v.c)) {
+      // карта возвращается в колоду (вглубь, не под козырь), чтобы штрафной не оказалась она же
+      hand.splice(hand.indexOf(v.c), 1);
+      G.deck.splice(1 + Math.floor(rngNext(G) * G.deck.length), 0, v.c);
+      ev(G, { k: 'ret', p: who, from: 'h', to: 'deck', cs: [v.c] });
+    } else if (v.k === 'bito') {
+      const back = v.cs.filter((c) => G.disc.includes(c));
+      for (const c of back) G.disc.splice(G.disc.lastIndexOf(c), 1);
+      if (back.length) { hand.push(...back); got = true; ev(G, { k: 'ret', p: who, from: 'disc', to: 'h', cs: back }); }
+    }
+  }
+  ev(G, { k: 'acc', p: by, w: who, ok: 1, ks: [...new Set(list.map((v) => v.k))] });
+  if (G.table.length) {
+    const cs = tableCards(G);
+    hand.push(...cs);
+    G.table = [];
+    ev(G, { k: 'take', p: who, from: 'table', to: 'h', cs, pen: 1 });
+    endRound(G, 'take', who);
+  } else {
+    // карты из бито вернулись на руку — это и есть «забрал стол»; иначе — штрафная
+    if (!got) penalty(G, who);
+    checkEnd(G);
+  }
+}
+
+// конец партии: колода и стол пусты, карты остались не больше чем у одного
+function checkEnd(G) {
+  if (G.deck.length || G.table.length || G.phase !== 'play') return;
+  for (const p of G.players) if (!p.hand.length && !p.place) p.place = ++G.places;
+  const left = G.players.map((p, i) => i).filter((i) => G.players[i].hand.length);
+  if (left.length <= 1) {
+    G.phase = 'over';
+    G.fool = left.length ? left[0] : null;
+    G.att = G.def = null;
+    ev(G, { k: 'over', p: G.fool });
+    return;
+  }
+  // вышедшие не ходят и не отбиваются
+  if (G.att != null && !inGame(G, G.att)) G.att = nextIn(G, G.att);
+  if (G.att != null) G.def = nextIn(G, G.att);
+}
+
+// ---------- что видит игрок ----------
+function viewFor(G, me) {
+  const pub = (e) => {
+    const x = Object.assign({}, e);
+    if (e.hid && e.p !== me) x.cs = e.cs.map(() => null);
+    delete x.hid;
+    return x;
+  };
+  return {
+    v: GAME_V, me, size: G.size, ts: G.ts, trump: G.trump,
+    deck: G.deck.length, disc: G.disc.length, trumpIn: G.deck.length > 0,
+    players: G.players.map((p, i) => ({ name: p.name, bot: p.bot, n: p.hand.length, place: p.place, say: p.say, conv: p.conv || 0 })),
+    hand: me != null && G.players[me] ? G.players[me].hand.slice() : [],
+    table: G.table.map((p) => ({ a: p.a, ap: p.ap, d: p.d, dp: p.dp })),
+    att: G.att, def: G.def, started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
+    phase: G.phase, fool: G.fool, deal: !G.started,
+    first: G.started ? null : lowestTrumpHolder(G), dealt: !G.started && drawDone(G),
+    ev: G.ev.map(pub), evn: G.evn,
+  };
+}
+
+/* ===== js/20-bots.js ===== */
+// ===================== БОТЫ =====================
+// Бот играет тем же действием act(), что и человек, по одному действию за раз: пульт партии зовёт botStep и выдерживает паузу.
+// Пять уровней. slip — доля «промахов»: случайная карта вместо разумной. Чем выше уровень — тем экономнее бьёт и подкидывает, тем лучше помнит вышедшие и взятые карты,
+// тем чаще ловит чужое жульничество и тем хитрее жульничает сам (бьёт «похожей» картой той же масти, сбрасывает мелочь в бито).
+// Знания бота: только то, что видно за столом (карты, взятые со стола, и ушедшие в бито), и замеченные нарушения.
+
+const BOT_LVL = [null,
+  { name: 'Первокурсник', smart: 0, slip: 0.6, cheat: 0.03, see: 0.2, hide: 0.07, think: 1.15 },
+  { name: 'Ученик', smart: 1, slip: 0.35, cheat: 0.05, see: 0.35, hide: 0.14, think: 1.05 },
+  { name: 'Староста', smart: 2, slip: 0.18, cheat: 0.07, see: 0.5, hide: 0.22, think: 1 },
+  { name: 'Профессор', smart: 3, slip: 0.07, cheat: 0.09, see: 0.65, hide: 0.3, think: 0.95 },
+  { name: 'Директор', smart: 4, slip: 0, cheat: 0.11, see: 0.8, hide: 0.42, think: 0.9 },
+];
+const BOT_NAMES = ['Лев', 'Змей', 'Ворон', 'Барсук', 'Феникс', 'Филин', 'Грифон', 'Единорог'];
+
+const cardVal = (c, ts) => rankOf(c) + (suitOf(c) === ts ? 13 : 0);
+const newBotMem = () => ({ evn: 0, known: {}, gone: [], judged: [], acc: [], sayAt: 0, cheatRid: -1, next: 0 });
+
+function botLearn(G, pid, B) {
+  for (const e of G.ev) {
+    if (e.n <= B.evn) continue;
+    B.evn = e.n;
+    const k = B.known;
+    if (e.k === 'take' && e.p !== pid) { k[e.p] = (k[e.p] || []).concat(e.cs); }
+    if ((e.k === 'play' || e.k === 'cover' || e.k === 'transfer') && k[e.p]) k[e.p] = k[e.p].filter((c) => c !== e.cs[0]);
+    if (e.k === 'bito') B.gone = B.gone.concat(e.cs);
+  }
+}
+
+// чем можно побить карту: самая дешёвая из подходящих
+function cheapestBeat(hand, a, ts) {
+  let best = null;
+  for (const c of hand) if (beats(c, a, ts) && (!best || cardVal(c, ts) < cardVal(best, ts))) best = c;
+  return best;
+}
+
+// с чего начать круг
+function botLead(G, pid, B, L, rnd) {
+  const hand = handOf(G, pid), ts = G.ts;
+  if (rnd() < L.slip) {
+    const plain = hand.filter((c) => suitOf(c) !== ts);
+    const pool = plain.length && rnd() < 0.75 ? plain : hand;
+    return pool[Math.floor(rnd() * pool.length)];
+  }
+  const cnt = {};
+  for (const c of hand) cnt[rankOf(c)] = (cnt[rankOf(c)] || 0) + 1;
+  const score = (c) => cardVal(c, ts) - (L.smart >= 2 ? 1.6 * (cnt[rankOf(c)] - 1) : 0) + (suitOf(c) === ts && G.deck.length ? 6 : 0);
+  return hand.slice().sort((x, y) => score(x) - score(y))[0];
+}
+
+// ---- концовка вдвоём: колода пуста, карты соперника известны — точный перебор (с ограничением по числу позиций) ----
+// Модель круга: атакующий кладёт по одной карте, отбивающийся кроет или берёт; взял — атакующий может докинуть.
+// Значение — для атакующего круга: +1 соперник остаётся дураком, −1 дураком остаётся он, 0 ничья.
+function endSearch(lim, ts, budget) {
+  const memo = new Map();
+  let nodes = 0;
+  const reset = () => { nodes = 0; };
+  const key = (a, d, t, tk) => a.slice().sort().join(',') + '|' + d.slice().sort().join(',') + '|' + t.map((p) => p.a + (p.d ? '/' + p.d : '')).join(',') + (tk ? '!' : '');
+  function roundEnd(a, d, t, took) {
+    if (took) {
+      const d2 = d.concat(...t.map((p) => (p.d ? [p.a, p.d] : [p.a])));
+      if (!a.length) return 1;
+      return val(a, d2, [], false);
+    }
+    if (!a.length && !d.length) return 0;
+    if (!a.length) return 1;
+    if (!d.length) return -1;
+    return -val(d, a, [], false);
+  }
+  function val(a, d, t, tk) {
+    if (++nodes > budget) throw new Error('budget');
+    const k = key(a, d, t, tk);
+    if (memo.has(k)) return memo.get(k);
+    let best;
+    const unc = t.filter((p) => !p.d);
+    if (unc.length && !tk) {
+      // ход отбивающегося: минимизирует
+      best = val(a, d, t, true);
+      for (const u of unc) {
+        for (const c of d) {
+          if (best === -1) break;
+          if (!beats(c, u.a, ts)) continue;
+          const t2 = t.map((p) => (p === u ? { a: p.a, d: c } : p));
+          best = Math.min(best, val(a, d.filter((x) => x !== c), t2, false));
+        }
+      }
+    } else if (!t.length) {
+      best = -2;
+      for (const c of a) { if (best === 1) break; best = Math.max(best, val(a.filter((x) => x !== c), d, [{ a: c, d: null }], false)); }
+    } else {
+      best = roundEnd(a, d, t, tk);
+      const ranks = new Set();
+      for (const p of t) { ranks.add(rankOf(p.a)); if (p.d) ranks.add(rankOf(p.d)); }
+      if (t.length < lim && unc.length + 1 <= d.length) {
+        for (const c of a) {
+          if (best === 1) break;
+          if (!ranks.has(rankOf(c))) continue;
+          best = Math.max(best, val(a.filter((x) => x !== c), d, t.concat([{ a: c, d: null }]), tk));
+        }
+      }
+    }
+    memo.set(k, best);
+    return best;
+  }
+  return { val, roundEnd, reset, lim, ts, memo };
+}
+
+// ход бота в концовке вдвоём или null (не концовка или перебор слишком велик)
+function botEnd(G, pid, B) {
+  if (G.deck.length || G.att == null || G.def == null) return null;
+  const live = G.players.map((_, i) => i).filter((i) => handOf(G, i).length || G.table.some((p) => p.ap === i || p.dp === i));
+  if (live.length !== 2 || !live.includes(pid) || !live.includes(G.att) || !live.includes(G.def)) return null;
+  const opp = live[0] === pid ? live[1] : live[0];
+  const guess = botGuessHand(G, pid, B, opp);
+  if (guess.length !== handOf(G, opp).length) return null; // кто-то сжульничал — карты не сходятся
+  const ts = G.ts, lim = Math.min(tableLimit(G), 6);
+  const meAtt = G.att === pid;
+  const A = meAtt ? handOf(G, pid).slice() : guess, D = meAtt ? guess : handOf(G, pid).slice();
+  const t = G.table.map((p) => ({ a: p.a, d: p.d }));
+  const tk = G.players[G.def].say === 'take';
+  // перебор запоминается между ходами (позиции те же); не уложился — ждём, пока карт станет меньше
+  const total = A.length + D.length + t.length * 2;
+  if (B.endFail != null && total >= B.endFail) return null;
+  let S = B.endS;
+  if (!S || S.lim !== lim || S.ts !== ts || S.memo.size > 300000) S = B.endS = endSearch(lim, ts, 40000);
+  S.reset();
+  try { const mv = endMove(S, meAtt, A, D, t, tk, lim, ts, tableRanks(G)); B.endFail = null; return mv; } catch (e) { B.endFail = total - 1; return null; }
+}
+function endMove(S, meAtt, A, D, t, tk, lim, ts, ranks) {
+  const unc = t.filter((p) => !p.d);
+  if (!meAtt) {
+    if (!unc.length || tk) return null;
+    let best = S.val(A, D, t, true), mv = { t: 'say', s: 'take' };
+    for (const u of unc) for (const c of D) {
+      if (!beats(c, u.a, ts)) continue;
+      const v = S.val(A, D.filter((x) => x !== c), t.map((p) => (p === u ? { a: p.a, d: c } : p)), false);
+      if (v < best) { best = v; mv = { t: 'cover', on: u.a, c }; }
+    }
+    return mv;
+  }
+  if (unc.length && !tk) return { wait: 1 };
+  if (!t.length) {
+    let best = -2, mv = null;
+    for (const c of A) { const v = S.val(A.filter((x) => x !== c), D, [{ a: c, d: null }], false); if (v > best || (v === best && cardVal(c, ts) < cardVal(mv.c, ts))) { best = v; mv = { t: 'play', c }; } }
+    return mv;
+  }
+  let best = S.roundEnd(A, D, t, tk), mv = tk ? { wait: 1 } : { t: 'bito' };
+  if (t.length < lim && unc.length + 1 <= D.length) {
+    for (const c of A) {
+      if (!ranks.has(rankOf(c))) continue;
+      const v = S.val(A.filter((x) => x !== c), D, t.concat([{ a: c, d: null }]), tk);
+      if (v > best) { best = v; mv = { t: 'play', c }; }
+    }
+  }
+  return mv;
+}
+
+// что, по мнению бота, на руке у соперника: при пустой колоде вдвоём — все невидимые карты
+function botGuessHand(G, pid, B, opp) {
+  const mine = new Set(handOf(G, pid)), gone = new Set(B.gone.concat(tableCards(G)));
+  return makeDeck(G.size).filter((c) => !mine.has(c) && !gone.has(c) && c !== (G.deck.length ? G.trump : ''));
+}
+
+function botStep(G, pid, B, now, rnd) {
+  rnd = rnd || Math.random;
+  if (G.phase !== 'play') return null;
+  const P = G.players[pid], L = BOT_LVL[P.bot] || BOT_LVL[3], ts = G.ts;
+  botLearn(G, pid, B);
+
+  // ---- ловим чужое жульничество ----
+  for (const v of G.vio) {
+    if (v.p === pid || B.judged.includes(v.id) || !catchable(G, v)) continue;
+    B.judged.push(v.id);
+    if (B.judged.length > 200) B.judged.shift();
+    const onTable = VIO_TABLE.has(v.k) || v.k === 'bito';
+    if (rnd() < (onTable ? L.see : L.hide)) B.acc.push({ at: now + (700 + rnd() * 1900) * (1.25 - L.smart * 0.1), id: v.id, w: v.p, c: VIO_TABLE.has(v.k) ? v.c : null });
+  }
+  if (B.acc.length && now >= B.acc[0].at) {
+    const a = B.acc.shift();
+    const v = G.vio.find((x) => x.id === a.id);
+    if (v && catchable(G, v)) {
+      if (a.c && G.table.some((p) => p.a === a.c || p.d === a.c)) return { t: 'acc', c: a.c };
+      return { t: 'acc', w: a.w };
+    }
+  }
+
+  const hand = handOf(G, pid);
+  const owe = owedNow(G);
+
+  // ---- концовка вдвоём: сильные считают точно (с учётом паузы на бито) ----
+  if (L.smart >= 2 && !G.deck.length && rnd() >= L.slip) {
+    const mv = botEnd(G, pid, B);
+    if (mv) {
+      if (mv.wait) return null;
+      if (mv.t === 'bito' && now - G.at < 1500) return null;
+      if (mv.t === 'say') B.sayAt = now;
+      return mv;
+    }
+  }
+
+  // ---- стол пуст: добор и начало круга ----
+  if (!G.table.length) {
+    if (owe[pid] > 0) return { t: 'draw' };
+    // жульничество: лишняя карта, пока колода толстая
+    if (hand.length >= HAND && G.deck.length > 8 && B.cheatRid !== G.rid && G.started && rnd() < L.cheat * 0.25) { B.cheatRid = G.rid; return { t: 'draw' }; }
+    if (!hand.length) return null;
+    let leader = G.att;
+    if (!G.started) { if (!drawDone(G)) return null; leader = lowestTrumpHolder(G); if (leader == null) leader = 0; }
+    if (leader !== pid) return null;
+    if (!drawDone(G) && now - G.at < 9000) return null;
+    return { t: 'play', c: botLead(G, pid, B, L, rnd) };
+  }
+
+  // посреди круга можно добрать то, что недобрал до его начала
+  if (G.open && G.owe[pid] > 0 && G.deck.length) return { t: 'draw' };
+
+  const unc = uncovered(G);
+  // ---- отбиваюсь ----
+  if (G.def === pid) {
+    if (!unc.length) return now - G.at > 6000 ? { t: 'bito' } : null;
+    // сказал «беру» — ждёт, пока подкинут (людям — дольше)
+    if (P.say === 'take') return now - Math.max(B.sayAt, G.at) > (attackers(G).some((q) => !G.players[q].bot) ? 4500 : 2300) ? { t: 'take' } : null;
+    if (!hand.length) { B.sayAt = now; return { t: 'say', s: 'take' }; }
+    // перевод
+    const r0 = rankOf(G.table[0].a);
+    const nd = nextIn(G, pid);
+    const canTr = G.table.every((p) => !p.d && rankOf(p.a) === r0) && nd !== pid && G.table.length + 1 <= tableLimit(G) && handOf(G, nd).length >= G.table.length + 1;
+    if (canTr) {
+      const tr = hand.filter((c) => rankOf(c) === r0).sort((x, y) => cardVal(x, ts) - cardVal(y, ts))[0];
+      if (tr) {
+        const cheapTr = suitOf(tr) !== ts || !G.deck.length;
+        const want = L.smart === 0 ? rnd() < 0.3 : L.smart <= 2 ? cheapTr && rnd() < 0.55 : cheapTr;
+        if (want) return { t: 'play', c: tr };
+      }
+    }
+    const pair = unc[0];
+    let b = cheapestBeat(hand, pair.a, ts);
+    if (b) {
+      if (rnd() < L.slip) { const all = hand.filter((c) => beats(c, pair.a, ts)); b = all[Math.floor(rnd() * all.length)]; }
+      return { t: 'cover', on: pair.a, c: b };
+    }
+    // нечем бить: жульничество или «беру»
+    if (B.cheatRid !== G.rid && rnd() < L.cheat * 2.5) {
+      B.cheatRid = G.rid;
+      if (L.smart >= 2 && unc.length === G.table.length && unc.length <= 2 && rnd() < 0.25) return { t: 'bito' };
+      // хитрые — той же мастью и чуть младше (похоже на правду), простые — любой мелочью
+      const same = hand.filter((c) => suitOf(c) === suitOf(pair.a)).sort((x, y) => rankOf(y) - rankOf(x));
+      const fake = L.smart >= 2 && same.length ? same[0] : hand.slice().sort((x, y) => cardVal(x, ts) - cardVal(y, ts))[0];
+      return { t: 'cover', on: pair.a, c: fake };
+    }
+    B.sayAt = now;
+    return { t: 'say', s: 'take' };
+  }
+
+  // ---- подкидываю ----
+  if (attackers(G).includes(pid)) {
+    const dp = G.players[G.def];
+    const taking = dp && dp.say === 'take';
+    const room = Math.min(tableLimit(G) - G.table.length, handOf(G, G.def).length - unc.length);
+    const ranks = tableRanks(G);
+    if (room > 0 && (taking || !unc.length || (pid === G.att && L.smart >= 1 && G.table.every((p) => rankOf(p.a) === rankOf(G.table[0].a))))) {
+      const endgame = !G.deck.length;
+      const lim = taking ? (L.smart >= 2 ? 13 : 14) : endgame ? (L.smart >= 3 ? 13 : 14) : L.smart >= 2 ? 10 : 12;
+      const cand = hand.filter((c) => ranks.has(rankOf(c)) && (suitOf(c) !== ts || endgame || L.smart === 0) && rankOf(c) <= lim)
+        .sort((x, y) => cardVal(x, ts) - cardVal(y, ts));
+      const go = L.smart === 0 ? rnd() < 0.5 : true;
+      if (cand.length && go && (unc.length === 0 || taking || rankOf(cand[0]) === rankOf(G.table[0].a))) return { t: 'play', c: cand[0] };
+      // жульничество: подкинуть мелочь не того достоинства, пока отбивающийся занят
+      if (!taking && unc.length && B.cheatRid !== G.rid && rnd() < L.cheat * 0.35) {
+        const junk = hand.filter((c) => !ranks.has(rankOf(c)) && suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
+        if (junk) { B.cheatRid = G.rid; return { t: 'play', c: junk }; }
+      }
+    }
+    // всё покрыто, подкидывать нечего — бито (начавший круг)
+    if (!unc.length && pid === G.att) {
+      const humans = attackers(G).some((q) => !G.players[q].bot);
+      if (now - G.at > (humans ? 2800 : 1500)) {
+        if (L.smart >= 2 && B.cheatRid !== G.rid && G.deck.length > 4 && rnd() < L.cheat * 0.8) {
+          const low = hand.filter((c) => suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
+          if (low) { B.cheatRid = G.rid; return { t: 'dump', c: low }; }
+        }
+        return { t: 'bito' };
+      }
+    }
+  }
+  return null;
+}
+
+// пауза перед следующим действием бота
+function botDelay(a, P, rnd) {
+  rnd = rnd || Math.random;
+  const L = BOT_LVL[P.bot] || BOT_LVL[3];
+  if (!a) return 260;
+  if (a.t === 'draw') return 260 + rnd() * 180;
+  if (a.t === 'acc') return 400;
+  if (a.t === 'say') return 300;
+  return (650 + rnd() * 650) * L.think;
+}
+
+/* ===== js/40-ui.js ===== */
+// ===================== ИНТЕРФЕЙС: общее =====================
+// Хранилище (ключи hpd:…), настройки, окна, всплывающие строки, смена экранов.
+
+const store = {
+  get(k, def) { try { const v = localStorage.getItem('hpd:' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem('hpd:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('hpd:' + k); } catch (e) { /* нет хранилища */ } },
+};
+
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+
+// настройки устройства: имя, сукно стола, звук, порядок карт в руке; и выбор для новой партии
+const FELTS = [
+  ['gold', 'Золото'], ['g', 'Гриффиндор'], ['s', 'Слизерин'], ['r', 'Когтевран'], ['h', 'Пуффендуй'],
+];
+const SET = Object.assign({ name: '', felt: 'gold', sound: true, sort: 'suit', opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
+function saveSettings() { store.set('settings', SET); }
+
+let toastTm = 0;
+function toast(text, ms) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTm);
+  toastTm = setTimeout(() => { el.hidden = true; }, ms || 2400);
+}
+
+// ---------- окно снизу (sheet) ----------
+let sheetClose = null;
+function openSheet(html, opts) {
+  opts = opts || {};
+  const sh = $('#sheet'), veil = $('#veil');
+  sh.className = 'sheet' + (opts.cls ? ' ' + opts.cls : '');
+  sh.innerHTML = html;
+  sh.hidden = false; veil.hidden = false;
+  sh.scrollTop = 0;
+  const close = () => {
+    if (sheetClose !== close) return;
+    sheetClose = null;
+    sh.hidden = true; veil.hidden = true; sh.innerHTML = '';
+    if (opts.onClose) opts.onClose();
+  };
+  sheetClose = close;
+  veil.onclick = opts.modal ? null : close;
+  $$('[data-close]', sh).forEach((b) => b.addEventListener('click', close));
+  return { el: sh, close };
+}
+function closeSheet() { if (sheetClose) sheetClose(); }
+const sheetOpen = () => !!sheetClose;
+
+function confirmSheet(title, text, yes, onYes) {
+  const s = openSheet(`<h2>${esc(title)}</h2><p>${text}</p><div class="acts"><button class="btn sec" data-close>Отмена</button><button class="btn" id="cfYes">${esc(yes)}</button></div>`);
+  $('#cfYes').addEventListener('click', () => { s.close(); onYes(); });
+}
+
+const BACK = '<button type="button" class="back" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>';
+
+// ---------- экраны ----------
+const App = { screen: '', ctrl: null };
+function show(screen, html) {
+  App.screen = screen;
+  document.body.classList.toggle('ingame', screen === 'game');
+  document.body.dataset.felt = SET.felt;
+  const app = $('#app');
+  app.innerHTML = html;
+  window.scrollTo(0, 0);
+  return app;
+}
+function onBack(el, fn) { $$('[data-back]', el).forEach((b) => b.addEventListener('click', fn)); }
+
+// переключатель из нескольких кнопок
+function segHTML(id, items, cur) {
+  return `<div class="seg" id="${id}" role="radiogroup">${items.map(([v, t]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(cur)}">${esc(t)}</button>`).join('')}</div>`;
+}
+function bindSeg(id, fn) {
+  const el = $('#' + id);
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    $$('button', el).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    fn(b.dataset.v);
+  });
+}
+const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+
+/* ===== js/42-deck.js ===== */
+// ===================== КОЛОДА: загрузка и расшифровка =====================
+// На сайте картинки лежат только зашифрованными (deck/m.bin — для стола, deck/l.bin — крупный просмотр).
+// Ключ получается из ответов на два вопроса (03-lock.js) и хранится только на этом устройстве (hpd:dk).
+// Гость по Wi‑Fi получает ключ от хозяина по прямому шифрованному соединению — через интернет ключ не передаётся никогда.
+
+const DECK_DIR = 'deck/';
+const DECK = { raw: null, meta: null, urls: {}, big: {}, bigP: null, ready: false };
+
+async function deckMeta() {
+  if (DECK.meta) return DECK.meta;
+  const r = await fetch(DECK_DIR + 'key.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('нет файла колоды');
+  DECK.meta = await r.json();
+  return DECK.meta;
+}
+async function deckCheck(raw) {
+  const meta = await deckMeta();
+  try { return new TextDecoder().decode(await lockOpen(raw, b64d(meta.check))) === LOCK_CHECK; } catch (e) { return false; }
+}
+// ключ, сохранённый на устройстве, и годится ли он к нынешней колоде
+async function deckSavedKey() {
+  const k = store.get('dk', '');
+  if (!k) return null;
+  try { const raw = b64d(k); if (raw.length === 32 && (await deckCheck(raw))) return raw; } catch (e) { /* испорчен */ }
+  store.del('dk');
+  return null;
+}
+async function deckUnlock(a, b) {
+  const meta = await deckMeta();
+  const raw = await lockKey(a, b, b64d(meta.salt), meta.iter);
+  if (!(await deckCheck(raw))) return false;
+  store.set('dk', b64e(raw));
+  DECK.raw = raw;
+  return true;
+}
+// ключ от хозяина (только по Wi‑Fi)
+async function deckAccept(b64) {
+  try {
+    const raw = b64d(String(b64 || ''));
+    if (raw.length !== 32 || !(await deckCheck(raw))) return false;
+    store.set('dk', b64e(raw));
+    DECK.raw = raw;
+    if (!DECK.ready) await deckLoad();
+    return true;
+  } catch (e) { return false; }
+}
+const deckKeyB64 = () => (DECK.raw ? b64e(DECK.raw) : '');
+
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('нет файла ' + url);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !r.body.getReader || !onProgress) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const x = await rd.read();
+    if (x.done) break;
+    parts.push(x.value); got += x.value.length;
+    if (total) onProgress(Math.min(1, got / total));
+  }
+  const out = new Uint8Array(got);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const deckType = () => (DECK.meta && DECK.meta.ext === 'svg' ? 'image/svg+xml' : 'image/jpeg');
+
+async function deckLoad(onProgress) {
+  if (DECK.ready) return true;
+  const files = unpackDeck(await lockOpen(DECK.raw, await fetchBytes(DECK_DIR + 'm.bin', onProgress)));
+  for (const [f, b] of Object.entries(files)) DECK.urls[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([b], { type: deckType() }));
+  // заранее раскодировать картинки — карты не мигают при первом показе
+  await Promise.all(Object.values(DECK.urls).map((u) => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : null; }));
+  DECK.ready = true;
+  return true;
+}
+// крупные картинки — когда впервые понадобятся
+function deckBig() {
+  if (!DECK.bigP) {
+    DECK.bigP = fetchBytes(DECK_DIR + 'l.bin').then((b) => lockOpen(DECK.raw, b)).then((u) => {
+      for (const [f, x] of Object.entries(unpackDeck(u))) DECK.big[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([x], { type: deckType() }));
+    }).catch(() => { DECK.bigP = null; });
+  }
+  return DECK.bigP;
+}
+const cardSrc = (c) => DECK.urls[c || 'back'] || '';
+
+// ---------- экран замка ----------
+function showLock(next) {
+  const el = show('lock', `<div class="page lock"><div class="wrap">
+    <div class="crest">${crestSVG()}</div>
+    <h1 class="title">Harry Potter</h1>
+    <p class="lead">Колода зашифрована. Ответьте на два вопроса — один раз на этом устройстве.</p>
+    <form class="panel" id="lkForm" autocomplete="off">
+      <div class="field"><label for="lkA">${esc(LOCK_Q[0])}</label><input type="text" id="lkA" autocapitalize="words" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="lkB">${esc(LOCK_Q[1])}</label><input type="text" id="lkB" spellcheck="false" autocomplete="off"></div>
+      <button class="btn wide" id="lkGo" type="submit">Открыть колоду</button>
+      <p class="hint" id="lkSt" role="status"></p>
+    </form>
+    <div class="mbtns"><button class="btn ghost" id="lkWifi">Присоединиться по Wi‑Fi</button></div>
+    <p class="hint center">По Wi‑Fi колоду передаст устройство, на котором она уже открыта.</p>
+  </div></div>`);
+  let busy = false;
+  $('#lkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const a = $('#lkA').value, b = $('#lkB').value;
+    if (!a.trim() || !b.trim()) { $('#lkSt').textContent = 'Нужны оба ответа'; return; }
+    busy = true;
+    $('#lkGo').disabled = true;
+    $('#lkSt').textContent = 'Проверяю…';
+    document.activeElement && document.activeElement.blur();
+    let ok = false;
+    try { ok = await deckUnlock(a, b); } catch (err) { $('#lkSt').textContent = 'Нет связи с сайтом — откройте приложение с интернетом'; busy = false; $('#lkGo').disabled = false; return; }
+    busy = false;
+    $('#lkGo').disabled = false;
+    if (!ok) { $('#lkSt').textContent = 'Не подходит. Попробуйте ещё раз'; sfx('no'); return; }
+    openDeck(next);
+  });
+  $('#lkWifi').onclick = () => wifiGuestJoin(null, true);
+  void el;
+}
+
+// загрузка колоды с полосой
+async function openDeck(next) {
+  show('lock', `<div class="page lock"><div class="wrap"><div class="crest">${crestSVG()}</div><h1 class="title">Harry Potter</h1>
+    <div class="loadbar"><i id="ldBar"></i></div><p class="hint center">Раскладываю колоду…</p></div></div>`);
+  try {
+    await deckLoad((p) => { const b = $('#ldBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+  } catch (e) {
+    show('lock', `<div class="page lock"><div class="wrap"><h1 class="title">Harry Potter</h1><p class="lead">Колода не загрузилась. Проверьте интернет и откройте приложение ещё раз.</p><div class="mbtns"><button class="btn" id="ldRe">Ещё раз</button></div></div></div>`);
+    $('#ldRe').onclick = () => openDeck(next);
+    return;
+  }
+  next();
+}
+
+// герб: четыре четверти цветами факультетов и золотые «HP» (тот же рисунок, что на значке)
+function crestSVG() {
+  return `<svg viewBox="0 0 120 140" aria-hidden="true"><defs><clipPath id="cr"><path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z"/></clipPath>
+  <linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd97"/><stop offset="1" stop-color="#b98a2e"/></linearGradient></defs>
+  <g clip-path="url(#cr)"><rect x="10" y="10" width="50" height="62" fill="#8e1b21"/><rect x="60" y="10" width="50" height="62" fill="#1c5a37"/><rect x="10" y="72" width="50" height="62" fill="#b8860b"/><rect x="60" y="72" width="50" height="62" fill="#1f2f66"/></g>
+  <path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z" fill="none" stroke="url(#au)" stroke-width="5"/>
+  <text x="60" y="86" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" fill="url(#au)" stroke="#2a1a05" stroke-width="1.2" paint-order="stroke">HP</text></svg>`;
+}
+
+/* ===== js/45-sound.js ===== */
+// ===================== ЗВУК =====================
+// Все звуки синтезируются в самой игре (Web Audio): файлов нет, сайт не тяжелеет.
+// Звуки карт: шлепок по столу, шорох из колоды, бито, «поймали». Включаются первым касанием (так требуют браузеры). На iPhone звук подчиняется переключателю «Без звука»
+// (тип сессии «ambient»: не прерывает музыку и подкасты). Выключить — «Настройки → Звук».
+
+const SND = { ctx: null, out: null, noise: null, last: {} };
+
+function sndCtx() {
+  if (SND.ctx) return SND.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+  } catch (e) { /* старый Safari */ }
+  try {
+    const ctx = new AC();
+    const out = ctx.createGain();
+    out.gain.value = 0.55;
+    // мягкий ограничитель: много звуков сразу не хрипят
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6;
+    out.connect(comp); comp.connect(ctx.destination);
+    const len = ctx.sampleRate;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    SND.ctx = ctx; SND.out = out; SND.noise = buf;
+  } catch (e) { return null; }
+  return SND.ctx;
+}
+function sndUnlock() {
+  if (SET.sound === false) return;
+  const ctx = sndCtx();
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+document.addEventListener('pointerdown', sndUnlock, true);
+document.addEventListener('keydown', sndUnlock, true);
+
+// тон: частота (можно со скольжением к f2), длительность, форма волны, громкость, задержка
+function tone(f, dur, o) {
+  o = o || {};
+  const ctx = SND.ctx, t0 = ctx.currentTime + (o.at || 0);
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t0 + dur);
+  if (o.det) osc.detune.value = o.det;
+  const v = o.vol == null ? 0.3 : o.vol, a = o.att || 0.005;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(SND.out);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+// шум через фильтр: шорох, удар, свист, треск
+function hiss(dur, o) {
+  o = o || {};
+  const ctx = SND.ctx, t0 = ctx.currentTime + (o.at || 0);
+  const src = ctx.createBufferSource();
+  src.buffer = SND.noise;
+  src.playbackRate.value = o.rate || 1;
+  const flt = ctx.createBiquadFilter();
+  flt.type = o.ft || 'bandpass';
+  flt.frequency.setValueAtTime(o.f || 1200, t0);
+  if (o.f2) flt.frequency.exponentialRampToValueAtTime(o.f2, t0 + dur);
+  flt.Q.value = o.q || 1;
+  const g = ctx.createGain();
+  const v = o.vol == null ? 0.3 : o.vol, a = o.att || 0.004;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(SND.out);
+  src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+}
+const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // номер ноты MIDI → частота
+
+const SFX = {
+  // карта легла на стол
+  card() { hiss(0.05, { f: 2400, q: 1.4, vol: 0.22 }); tone(170, 0.07, { f2: 90, vol: 0.18 }); },
+  // покрыли: чуть звонче
+  cover() { hiss(0.05, { f: 3000, q: 1.6, vol: 0.22 }); tone(220, 0.08, { f2: 110, vol: 0.16 }); },
+  // карта из колоды
+  draw() { hiss(0.09, { f: 1800, f2: 4200, q: 1.8, vol: 0.12 }); },
+  // перемешали
+  shuffle() { for (let i = 0; i < 7; i++) hiss(0.05, { f: 2000 + (i % 3) * 600, q: 2, vol: 0.1, at: i * 0.045 }); },
+  // стол ушёл в бито
+  bito() { hiss(0.32, { f: 900, f2: 2600, q: 0.9, vol: 0.2 }); },
+  // забрали стол
+  take() { for (let i = 0; i < 3; i++) hiss(0.08, { f: 1500 - i * 200, q: 1.2, vol: 0.16, at: i * 0.06 }); tone(150, 0.15, { f2: 80, vol: 0.12, at: 0.12 }); },
+  // «Беру»
+  say() { tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.1 }); tone(NOTE(64), 0.18, { type: 'triangle', vol: 0.1, at: 0.09 }); },
+  // поймали
+  caught() { [76, 83, 88].forEach((n, i) => tone(NOTE(n), 0.35, { type: 'triangle', vol: 0.13, at: i * 0.07 })); hiss(0.3, { ft: 'highpass', f: 5000, vol: 0.06, at: 0.1 }); },
+  // всё честно — ошибся тот, кто ловил
+  fair() { [64, 60].forEach((n, i) => tone(NOTE(n), 0.3, { type: 'triangle', vol: 0.11, at: i * 0.14 })); },
+  pick() { tone(660, 0.05, { type: 'triangle', vol: 0.07 }); },
+  no() { tone(220, 0.16, { type: 'square', vol: 0.04 }); },
+  win() { [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), i === 3 ? 0.8 : 0.2, { type: 'triangle', vol: 0.13, at: i * 0.11 })); },
+  lose() { [67, 63, 60].forEach((n, i) => tone(NOTE(n), i === 2 ? 0.8 : 0.25, { type: 'triangle', vol: 0.12, at: i * 0.16 })); },
+};
+
+// sfx('card') — сыграть звук (не чаще раза в 45 мс одного и того же)
+function sfx(name) {
+  if (SET.sound === false) return;
+  const ctx = SND.ctx;
+  if (!ctx || ctx.state !== 'running' || !SFX[name]) return;
+  const now = performance.now();
+  if (now - (SND.last[name] || 0) < 45) return;
+  SND.last[name] = now;
+  try { SFX[name](); } catch (e) { /* звук не главное */ }
+}
+
+/* ===== js/50-table.js ===== */
+// ===================== СТОЛ: раскладка и анимации =====================
+// Каждая карта на экране — элемент с ключом: id карты (видимые карты), dk* (колода), ds* (бито), o{игрок}-{i} (рубашки
+// в руках соперников). Раскладка geom() считает, где лежит каждый ключ; reconcile() переставляет элементы и
+// анимирует перелёт (откуда карта пришла — по событиям партии: из колоды, из руки соперника, со стола…) и переворот.
+// Размеры считаются под экран: iPhone стоя и боком, iPad, Mac.
+
+const AR = 950 / 655;  // высота карты к ширине
+const R = { els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// небольшой «живой» поворот карты на столе — по её id, чтобы не прыгал от перерисовки
+const jit = (s, k) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ((h % 1000) / 1000 - 0.5) * k; };
+
+function insets() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => parseFloat(cs.getPropertyValue(n)) || 0;
+  return { t: g('--sat'), r: g('--sar'), b: g('--sab'), l: g('--sal') };
+}
+// соперники по кругу: следующий за мной — слева
+function others(v) {
+  const n = v.players.length, out = [];
+  for (let k = 1; k < n; k++) out.push((v.me + k) % n);
+  return out;
+}
+function sortHand(h, ts, mode) {
+  const so = (c) => (suitOf(c) === ts ? 9 : SUITS.indexOf(suitOf(c)));
+  return h.slice().sort(mode === 'rank'
+    ? (a, b) => (suitOf(a) === ts) - (suitOf(b) === ts) || rankOf(a) - rankOf(b) || so(a) - so(b)
+    : (a, b) => so(a) - so(b) || rankOf(a) - rankOf(b));
+}
+
+// ---------- раскладка ----------
+function geom(v) {
+  const W = window.innerWidth, H = window.innerHeight, ins = insets();
+  const x0 = ins.l + 8, x1 = W - ins.r - 8, y0 = Math.max(ins.t, 6) + 2, y1 = H - Math.max(ins.b, 6) - 2;
+  const w = x1 - x0, h = y1 - y0;
+  const land = W > H * 1.05;
+  const G = { W, H, x0, x1, y0, y1, land };
+  // верх: соперники
+  const topH = land ? clamp(h * 0.19, 60, 128) : clamp(h * 0.14, 84, 156);
+  // низ: моя рука и строка с именем
+  const barH = land ? 30 : 38;
+  let hw = Math.min(land ? h * 0.3 / AR : h * 0.205 / AR, w / (land ? 7.5 : 3.6), 150);
+  const handH = hw * AR;
+  G.top = { x: x0, y: y0, w, h: topH };
+  G.bar = { x: x0, y: y1 - handH - barH, w, h: barH };
+  G.handY = y1 - handH;
+  G.hw = hw;
+  const mid = { x: x0, y: y0 + topH + 4, w, h: G.bar.y - (y0 + topH + 4) - 4 };
+  G.mid = mid;
+  // стол: подбираем сетку пар и размер карты; колода и бито — сбоку (боком) или полосой сверху (стоя)
+  const n = Math.max(6, v.table.length);
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    let cw = hw;
+    for (let it = 0; it < 4; it++) {
+      const dw = cw * 0.78;
+      const fw = land ? w - 2 * (dw * 1.55 + 12) : w;
+      const fh = land ? mid.h : mid.h - (dw * AR + 14);
+      cw = Math.min(fw / (cols * 1.3 + 0.1), fh / (rows * AR * 1.24 + 0.1), hw * 1.1, 170);
+    }
+    if (!best || cw > best.cw) best = { cols, rows, cw };
+  }
+  const cw = Math.max(28, best.cw), dw = Math.min(cw * 0.78, hw * 0.9), ch = cw * AR;
+  G.cw = cw; G.dw = dw;
+  if (land) {
+    const colW = dw * 1.55 + 12;
+    G.deck = { x: mid.x + 4, y: mid.y + mid.h / 2 - dw * AR / 2 };
+    G.disc = { x: mid.x + mid.w - colW + 10, y: mid.y + mid.h / 2 - dw * AR / 2 };
+    G.field = { x: mid.x + colW, y: mid.y, w: mid.w - 2 * colW, h: mid.h };
+  } else {
+    const sh = dw * AR + 14;
+    G.deck = { x: mid.x + 6, y: mid.y + 4 };
+    G.disc = { x: mid.x + mid.w - dw - 14, y: mid.y + 4 };
+    G.field = { x: mid.x, y: mid.y + sh, w: mid.w, h: mid.h - sh };
+  }
+  // ячейки пар — по центру стола
+  const pw = cw * 1.3, ph = ch * 1.24;
+  const cols = best.cols;
+  const rowsUsed = Math.max(1, Math.ceil(Math.max(v.table.length, 1) / cols));
+  const gw = cols * pw, gh = rowsUsed * ph;
+  const fx = G.field.x + (G.field.w - gw) / 2, fy = G.field.y + Math.max(0, (G.field.h - gh) / 2);
+  G.slot = (i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    // неполный последний ряд — тоже по центру
+    const inRow = r === rowsUsed - 1 ? v.table.length - r * cols : cols;
+    const off = (cols - Math.max(1, inRow)) * pw / 2;
+    return { x: fx + off + c * pw + (pw - cw * 1.2) / 2, y: fy + r * ph + (ph - ch * 1.18) / 2 };
+  };
+  // соперники: места по верху слева направо
+  const opp = others(v), sx0 = x0 + 50, sw = (x1 - sx0) / Math.max(1, opp.length);
+  const ow = clamp((topH - 30) / AR, 20, 64);
+  G.seats = {};
+  opp.forEach((p, i) => { G.seats[p] = { x: sx0 + i * sw, y: y0, w: sw, h: topH, ow, cx: sx0 + i * sw + sw / 2 }; });
+  return G;
+}
+
+// где должна лежать каждая карта
+function sceneOf(v, G) {
+  const S = new Map();
+  const put = (k, x, y, w, r, face, z, cls) => S.set(k, { x, y, w, r: r || 0, face: face || null, z: z || 1, cls: cls || '' });
+  // колода: несколько рубашек стопкой, козырь под ней поперёк
+  const deckN = v.deck;
+  if (deckN > 0) {
+    const tr = v.trump;
+    put(tr, G.deck.x + G.dw * 0.32, G.deck.y, G.dw, 90, tr, 1);
+    const layers = deckN > 1 ? Math.min(4, Math.ceil((deckN - 1) / 8)) : 0;
+    for (let i = 0; i < layers; i++) put('dk' + i, G.deck.x - i * 1.2, G.deck.y - i * 1.2, G.dw, 0, null, 2 + i, 'deck');
+  } else if (v.trump) {
+    put('tg', G.deck.x + G.dw * 0.1, G.deck.y, G.dw * 0.8, 0, v.trump, 1, 'ghost');
+  }
+  // бито
+  const dn = v.disc > 0 ? Math.min(6, Math.ceil(v.disc / 5)) : 0;
+  for (let i = 0; i < dn; i++) put('ds' + i, G.disc.x + jit('d' + i, 10), G.disc.y + jit('e' + i, 8), G.dw, 12 + jit('r' + i, 40), null, 2 + i, 'disc');
+  // стол
+  v.table.forEach((p, i) => {
+    const s = G.slot(i);
+    put(p.a, s.x, s.y, G.cw, jit(p.a, 5), p.a, 10 + i * 2);
+    if (p.d) put(p.d, s.x + G.cw * 0.2, s.y + G.cw * AR * 0.18, G.cw, 7 + jit(p.d, 6), p.d, 11 + i * 2);
+  });
+  // соперники: рубашки веером
+  for (const p of others(v)) {
+    const st = G.seats[p], n = v.players[p].n, show = Math.min(n, 8);
+    const step = Math.min(st.ow * 0.32, (st.w * 0.7 - st.ow) / Math.max(1, show - 1));
+    const fw = st.ow + step * (show - 1);
+    for (let i = 0; i < show; i++) {
+      const t = show > 1 ? i / (show - 1) - 0.5 : 0;
+      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + 22 + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
+    }
+  }
+  // моя рука
+  const hand = sortHand(v.hand, v.ts, SET.sort);
+  const hw = G.hw, n = hand.length;
+  const avail = G.x1 - G.x0 - hw * 0.12 - 8;
+  const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
+  const tw = hw + step * (n - 1);
+  const arc = Math.min(2.4, 22 / Math.max(1, n));
+  hand.forEach((c, i) => {
+    const t = i - (n - 1) / 2;
+    const lift = c === R.sel ? hw * AR * 0.2 : 0;
+    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + Math.abs(t) * Math.abs(t) * arc * 0.35 + 2 - lift, hw, t * arc, c, 40 + i, 'mine');
+  });
+  return S;
+}
+
+// ---------- элементы карт ----------
+function mkCard(k) {
+  const el = document.createElement('div');
+  el.className = 'cd';
+  el.dataset.k = k;
+  el.innerHTML = `<div class="in"><img class="f" alt="" draggable="false"><img class="b" alt="" draggable="false" src="${cardSrc('back')}"></div>`;
+  return el;
+}
+function applySpec(el, s) {
+  el.style.left = s.x + 'px';
+  el.style.top = s.y + 'px';
+  el.style.width = s.w + 'px';
+  el.style.height = s.w * AR + 'px';
+  el.style.transform = `rotate(${s.r}deg)`;
+  el.style.zIndex = s.z;
+  el.className = 'cd' + (s.cls ? ' ' + s.cls : '') + (s.face ? '' : ' down') + (s.face && s.face === R.sel ? ' sel' : '');
+  if (s.face) {
+    const f = el.firstChild.firstChild;
+    const src = cardSrc(s.face);
+    if (f.getAttribute('src') !== src) f.src = src;
+    el.setAttribute('aria-label', cardName(s.face));
+  } else el.removeAttribute('aria-label');
+}
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR = () => (reduceMotion() ? 120 : 330);
+
+// перелёт: элемент уже стоит в конце пути, анимируем из начала
+function flyFrom(el, a, b, flip, delay) {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
+  const dx = ac.x - bc.x, dy = ac.y - bc.y, sc = a.w / b.w;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
+  const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
+  el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
+  if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
+}
+// улетает и исчезает
+function flyAway(el, a, b, flip) {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
+  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
+  el.style.zIndex = 90;
+  const an = el.animate([{ transform: `rotate(${a.r}deg)`, opacity: 1 }, { transform: `translate(${bc.x - ac.x}px,${bc.y - ac.y}px) scale(${b.w / a.w}) rotate(${b.r}deg)`, opacity: b.fade ? 0 : 1 }], opt);
+  if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
+  an.onfinish = () => el.remove();
+  an.oncancel = () => el.remove();
+}
+
+// откуда/куда — по событиям партии
+function zoneSpec(G, v, zone, p) {
+  if (zone === 'deck') return { x: G.deck.x, y: G.deck.y, w: G.dw, r: 0, face: null };
+  if (zone === 'disc') return { x: G.disc.x, y: G.disc.y, w: G.dw, r: 14, face: null };
+  if (zone === 'table') { const f = G.field; return { x: f.x + f.w / 2 - G.cw / 2, y: f.y + f.h / 2 - G.cw * AR / 2, w: G.cw, r: 0 }; }
+  if (zone === 'h') {
+    if (p === v.me) return { x: (G.x0 + G.x1) / 2 - G.hw / 2, y: G.handY, w: G.hw, r: 0 };
+    const st = G.seats[p];
+    if (st) return { x: st.cx - st.ow / 2, y: st.y + 22, w: st.ow, r: 0, face: null };
+  }
+  return null;
+}
+
+function reconcile(v, G, evs, anim) {
+  const layer = $('#cards');
+  if (!layer) return;
+  const S = sceneOf(v, G);
+  const src = {}, dst = {}, hidTo = {};
+  for (const e of evs) {
+    if (!e.cs) continue;
+    for (const c of e.cs) {
+      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; }
+      else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
+    }
+  }
+  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if ((evs[i].k === 'draw' || evs[i].k === 'pen') && evs[i].from === 'deck') return evs[i].p; return null; })();
+  let delay = 0;
+  for (const [k, s] of S) {
+    const o = R.els.get(k);
+    if (o) {
+      const prev = o.el._drop || o.spec;
+      if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
+      applySpec(o.el, s);
+      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
+      o.spec = s;
+    } else {
+      const el = mkCard(k);
+      applySpec(el, s);
+      layer.appendChild(el);
+      R.els.set(k, { el, spec: s });
+      if (!anim) continue;
+      let from = null;
+      if (src[k]) from = zoneSpec(G, v, src[k].z, src[k].p);
+      else if (/^o\d/.test(k)) { const p = +k.slice(1, k.indexOf('-')); if (hidTo[p]) from = zoneSpec(G, v, hidTo[p], null); }
+      else if (k === 'tg') from = null;
+      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = Math.min(delay + 70, 420); }
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+    }
+  }
+  for (const [k, o] of R.els) {
+    if (S.has(k)) continue;
+    R.els.delete(k);
+    if (!anim) { o.el.remove(); continue; }
+    let to = null;
+    if (dst[k]) to = zoneSpec(G, v, dst[k].z, dst[k].p);
+    else if (k === v.trump && lastDrawP != null) to = zoneSpec(G, v, 'h', lastDrawP);
+    if (to && to.face === undefined) to.face = o.spec.face;
+    if (to) flyAway(o.el, o.el._drop || o.spec, to, !!o.spec.face && !to.face);
+    else o.el.remove();
+  }
+}
+
+// ---------- подписи: имена, роли, колода ----------
+function seatTag(v, p) {
+  const P = v.players[p];
+  const tags = [];
+  if (P.place) tags.push('<i class="tag out">вышел</i>');
+  else if (v.phase === 'play' && v.started) {
+    if (p === v.att) tags.push('<i class="tag att">ходит</i>');
+    if (p === v.def) tags.push(P.say === 'take' ? (p === v.me ? '<i class="tag say">беру</i>' : '<i class="tag say">берёт</i>') : '<i class="tag def">отбивается</i>');
+  }
+  if (App.ctrl && App.ctrl.offline && App.ctrl.offline(p)) tags.push('<i class="tag off">нет связи</i>');
+  return tags.join('');
+}
+function labels(v, G) {
+  const el = $('#lbl');
+  if (!el) return;
+  let h = '';
+  for (const p of others(v)) {
+    const st = G.seats[p], P = v.players[p];
+    h += `<button type="button" class="seat" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
+      + `<span class="nm"><b>${esc(P.name)}</b></span>`
+      + `<span class="row" style="top:${22 + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
+      + '</button>';
+  }
+  if (v.deck > 0) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">${v.deck}</span>`;
+  else if (v.trump) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">козырь</span>`;
+  const me = v.players[v.me];
+  const iDef = v.def === v.me && v.phase === 'play';
+  const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
+  h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
+    + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}`
+    + `<button type="button" class="ico" id="gSort" aria-label="Порядок карт в руке">${SET.sort === 'rank' ? 'по силе' : 'по мастям'}</button></span></div>`;
+  el.innerHTML = h;
+  const tk = $('#gTake');
+  if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+  $('#gSort').onclick = () => { SET.sort = SET.sort === 'rank' ? 'suit' : 'rank'; saveSettings(); renderGame(R.v, true); };
+}
+
+// зоны для перетаскивания — подсветка
+function zones(G) {
+  const el = $('#zones');
+  if (!el) return;
+  const f = G.field;
+  el.innerHTML = `<div class="zf" id="zField" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"></div>`
+    + `<div class="zd" id="zDisc" style="left:${G.disc.x - 10}px;top:${G.disc.y - 10}px;width:${G.dw + 20}px;height:${G.dw * AR + 20}px"><span>бито</span></div>`
+    + `<div class="zh" id="zHand" style="left:${G.x0}px;top:${G.handY - 10}px;width:${G.x1 - G.x0}px;height:${G.y1 - G.handY + 10}px"></div>`;
+}
+
+// ---------- экран партии ----------
+function gameShell() {
+  show('game', `<div class="tbl" id="tbl">
+    <div id="zones"></div><div id="cards"></div><div id="lbl"></div>
+    <button type="button" class="gmenu" id="gMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="pop" id="pop" hidden></div><div class="banner" id="banner" hidden></div><div class="endov" id="endov" hidden></div>
+  </div>`);
+  R.els = new Map();
+  R.sel = null;
+  $('#gMenu').onclick = () => gameMenu();
+  bindTable($('#tbl'));
+}
+
+// перерисовать партию; force — без анимации (поворот экрана, смена порядка карт)
+function renderGame(v, still) {
+  if (!v) return;
+  if (R.drag) { R.pend = v; return; }   // тащат карту — дорисуем после
+  const fresh = App.screen !== 'game' || !$('#tbl');
+  if (fresh) { gameShell(); R.lastEv = v.evn; R.overShown = ''; }
+  const evs = (v.ev || []).filter((e) => e.n > R.lastEv);
+  if (v.evn < R.lastEv) R.lastEv = 0;
+  R.lastEv = v.evn;
+  if (R.sel && !v.hand.includes(R.sel)) R.sel = null;
+  R.v = v;
+  const G = geom(v);
+  R.g = G;
+  reconcile(v, G, evs, !fresh && !still);
+  labels(v, G);
+  zones(G);
+  if (!fresh) for (const e of evs) onEvent(v, e);
+  noticeFirst(v);
+  if (v.phase === 'over') showOver(v, !fresh && evs.some((e) => e.k === 'over'));
+  else $('#endov').hidden = true;
+}
+
+// ---------- события: звук и объявления ----------
+function pname(v, p) { return p === v.me ? 'Вы' : (v.players[p] ? v.players[p].name : ''); }
+function onEvent(v, e) {
+  const mine = e.p === v.me;
+  switch (e.k) {
+    case 'play': case 'transfer': sfx('card'); break;
+    case 'cover': sfx('cover'); break;
+    case 'draw': case 'pen': case 'ret': sfx('draw'); break;
+    case 'bito': sfx('bito'); break;
+    case 'take': sfx('take'); break;
+    case 'back': sfx('pick'); break;
+    case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
+    case 'dump': if (mine) sfx('pick'); break;
+    case 'acc': accBanner(v, e); break;
+    default: break;
+  }
+}
+function accBanner(v, e) {
+  const by = pname(v, e.p), who = pname(v, e.w);
+  if (e.ok) {
+    const what = (e.ks || []).map((k) => VIO_TEXT[k]).filter(Boolean).join('; ');
+    sfx('caught');
+    banner('Поймали!', `${by} → ${who}: ${what}`, 'ok');
+  } else {
+    sfx('fair');
+    banner('Всё честно', e.p === v.me ? 'Вы берёте штрафную карту' : `${by}: штрафная карта`, 'no');
+  }
+}
+function banner(title, sub, kind) {
+  R.banQ.push({ title, sub, kind });
+  if (!R.banOn) nextBanner();
+}
+function nextBanner() {
+  const b = R.banQ.shift(), el = $('#banner');
+  if (!b || !el) { R.banOn = false; return; }
+  R.banOn = true;
+  el.className = 'banner ' + (b.kind || '');
+  el.innerHTML = `<b>${esc(b.title)}</b>${b.sub ? `<span>${esc(b.sub)}</span>` : ''}`;
+  el.hidden = false;
+  el.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.85)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1.2)' });
+  setTimeout(() => {
+    const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
+    a.onfinish = () => { el.hidden = true; nextBanner(); };
+  }, 2300);
+}
+// кто ходит первым — один раз за партию, когда все набрали по шесть
+function noticeFirst(v) {
+  if (!v.deal || !v.dealt || v.first == null) return;
+  const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.trump;
+  if (R.firstShown === key) return;
+  R.firstShown = key;
+  banner(v.first === v.me ? 'Вы ходите первым' : `Первым ходит ${v.players[v.first].name}`, v.first === v.me ? 'У вас младший козырь' : 'У этого игрока младший козырь', '');
+}
+
+function showOver(v, fresh) {
+  const el = $('#endov');
+  const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.evn;
+  let title, sub;
+  if (v.fool == null) { title = 'Ничья'; sub = 'Последние карты вышли одновременно'; }
+  else if (v.fool === v.me) { title = 'Вы остались дураком'; sub = 'В следующий раз повезёт'; }
+  else { title = `Дурак — ${v.players[v.fool].name}`; sub = v.players[v.me].place === 1 ? 'Вы вышли первым' : 'Вы не дурак'; }
+  if (fresh && R.overShown !== key) { sfx(v.fool === v.me ? 'lose' : 'win'); }
+  R.overShown = key;
+  const c = App.ctrl;
+  el.innerHTML = `<div class="endbox"><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
+    + (c && c.again ? '<button class="btn" id="eoAgain">Ещё партия</button>' : '<p class="hint">Новую партию начинает хозяин</p>')
+    + '<button class="btn sec" id="eoMenu">В меню</button></div></div>';
+  el.hidden = false;
+  if ($('#eoAgain')) $('#eoAgain').onclick = () => c.again();
+  $('#eoMenu').onclick = () => { if (c) c.finish(); showMenu(); };
+}
+
+window.addEventListener('resize', () => { if (App.screen === 'game' && R.v) { clearTimeout(R.rt); R.rt = setTimeout(() => renderGame(R.v, true), 60); } });
+
+/* ===== js/52-input.js ===== */
+// ===================== СТОЛ: касания и перетаскивание =====================
+// Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть; в бито — сбросить тайком.
+// Касание карты в руке — выбрать её, потом касание стола или карты на столе. Долгое касание любой открытой карты — крупно.
+// Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту.
+// Касание чужой карты на столе — «Не бьётся!» / «Не по правилам!», своей — «Забрать»; касание соперника — «Жульничает!».
+
+const LONG_MS = 480, MOVE_PX = 8;
+let GS = null;   // текущее касание
+
+function doAct(a) {
+  const c = App.ctrl;
+  if (!c || !c.act) return;
+  const r = c.act(a);
+  if (r && r.ok === false && r.why) { toast(r.why); sfx('no'); }
+}
+
+function cardKind(v, k) {
+  if (v.hand.includes(k)) return 'hand';
+  if (v.table.some((p) => p.a === k || p.d === k)) return 'table';
+  if (/^dk/.test(k) || (k === v.trump && v.deck > 0)) return 'deck';
+  if (/^o\d/.test(k)) return 'opp';
+  if (k === 'tg') return 'trump';
+  return '';
+}
+const inRect = (x, y, r, pad) => { pad = pad || 0; return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad; };
+
+function bindTable(tbl) {
+  tbl.addEventListener('pointerdown', onDown);
+  tbl.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function onDown(e) {
+  if (GS || !R.v || e.button > 0) return;
+  const pop = $('#pop');
+  if (pop && !pop.hidden && !e.target.closest('#pop')) { pop.hidden = true; e.preventDefault(); return; }
+  if (e.target.closest('#pop, .mebar button, #gMenu, .endov, .banner')) return;
+  const v = R.v;
+  const cel = e.target.closest('.cd');
+  const seat = e.target.closest('.seat');
+  GS = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: Date.now(), moved: false };
+  if (cel) {
+    GS.k = cel.dataset.k; GS.el = cel; GS.kind = cardKind(v, GS.k);
+    if (GS.kind === 'opp') { GS.kind = 'seat'; GS.p = +GS.k.slice(1, GS.k.indexOf('-')); }
+  } else if (seat) { GS.kind = 'seat'; GS.p = +seat.dataset.p; }
+  else GS.kind = 'bg';
+  const face = GS.kind === 'hand' || GS.kind === 'table' || GS.kind === 'trump' || (GS.kind === 'deck' && GS.k === v.trump);
+  if (face) GS.lp = setTimeout(() => { if (GS && !GS.moved) { const k = GS.k; endGesture(); zoomCard(k); } }, LONG_MS);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
+  e.preventDefault();
+}
+
+function onMove(e) {
+  if (!GS || e.pointerId !== GS.id) return;
+  e.preventDefault();
+  const dx = e.clientX - GS.x0, dy = e.clientY - GS.y0;
+  if (!GS.moved && Math.hypot(dx, dy) > MOVE_PX) {
+    GS.moved = true;
+    clearTimeout(GS.lp);
+    startDrag();
+  }
+  if (!R.drag) return;
+  for (const el of R.drag.els) el.style.translate = `${dx}px ${dy}px`;
+  hover(e.clientX, e.clientY);
+}
+
+function startDrag() {
+  const v = R.v;
+  if (GS.kind === 'hand') {
+    R.drag = { kind: 'hand', k: GS.k, els: [GS.el] };
+    GS.el.classList.add('drag');
+    if (R.sel && R.sel !== GS.k) R.sel = null;
+  } else if (GS.kind === 'table') {
+    const els = [];
+    for (const p of v.table) { for (const c of [p.a, p.d]) if (c && R.els.get(c)) els.push(R.els.get(c).el); }
+    R.drag = { kind: 'table', els };
+    els.forEach((el) => el.classList.add('drag'));
+  } else if (GS.kind === 'deck') {
+    // карта из колоды «в руку»: тянем верхнюю рубашку
+    const top = [...R.els.keys()].filter((k) => /^dk/.test(k)).sort().pop();
+    const src = top ? R.els.get(top).el : GS.el;
+    const ghost = src.cloneNode(true);
+    ghost.classList.add('drag');
+    ghost.style.zIndex = 300;
+    $('#cards').appendChild(ghost);
+    R.drag = { kind: 'deck', els: [ghost], ghost };
+  }
+}
+
+function targetAt(x, y) {
+  const v = R.v, d = R.drag;
+  const zd = $('#zDisc'), zf = $('#zField'), zh = $('#zHand');
+  if (d.kind === 'hand') {
+    // непокрытая карта на столе под пальцем — покрыть
+    for (const p of v.table) {
+      if (p.d) continue;
+      const o = R.els.get(p.a);
+      if (o && inRect(x, y, o.el.getBoundingClientRect(), 6)) return { t: 'cover', on: p.a, el: o.el };
+    }
+    if (zd && inRect(x, y, zd.getBoundingClientRect())) return { t: 'dump', el: zd };
+    const mid = R.g.mid;
+    if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
+    return null;
+  }
+  if (d.kind === 'table') {
+    if (zd && inRect(x, y, zd.getBoundingClientRect(), 14)) return { t: 'bito', el: zd };
+    if (zh && inRect(x, y, zh.getBoundingClientRect())) return { t: 'take', el: zh };
+    return null;
+  }
+  if (d.kind === 'deck') {
+    if (zh && y > R.g.bar.y - 20) return { t: 'draw', el: zh };
+    return null;
+  }
+  return null;
+}
+function hover(x, y) {
+  const t = targetAt(x, y);
+  const prev = R.drag.tgt;
+  if (prev && (!t || prev.el !== t.el)) prev.el.classList.remove('on');
+  if (t) t.el.classList.add('on');
+  R.drag.tgt = t;
+}
+
+function onUp(e) {
+  if (!GS || e.pointerId !== GS.id) return;
+  const g = GS;
+  endGesture();
+  if (R.drag) { drop(e.clientX, e.clientY); return; }
+  if (!g.moved && Date.now() - g.t0 < LONG_MS) tap(g, e.clientX, e.clientY);
+}
+function onCancel(e) {
+  if (!GS || e.pointerId !== GS.id) return;
+  endGesture();
+  if (R.drag) snapBack(R.drag);
+}
+function endGesture() {
+  if (GS) clearTimeout(GS.lp);
+  GS = null;
+  window.removeEventListener('pointermove', onMove);
+  window.removeEventListener('pointerup', onUp);
+  window.removeEventListener('pointercancel', onCancel);
+}
+
+function snapBack(d) {
+  R.drag = null;
+  if (d.tgt) d.tgt.el.classList.remove('on');
+  for (const el of d.els) {
+    const tr = el.style.translate;
+    el.classList.remove('drag');
+    el.style.translate = '';
+    if (d.ghost) { el.remove(); continue; }
+    if (tr) el.animate([{ translate: tr }, { translate: '0px 0px' }], { duration: 220, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  }
+  flushPend();
+}
+function flushPend() {
+  if (R.pend) { const v = R.pend; R.pend = null; renderGame(v); }
+}
+
+// карта брошена: запоминаем, где она сейчас, — перерисовка поведёт её отсюда
+function drop(x, y) {
+  const d = R.drag, t = targetAt(x, y);
+  if (!t) { snapBack(d); return; }
+  if (d.tgt) d.tgt.el.classList.remove('on');
+  R.drag = null;
+  for (const el of d.els) {
+    el.classList.remove('drag');
+    if (d.ghost) continue;
+    const k = el.dataset.k, o = R.els.get(k);
+    if (!o) continue;
+    const [tx, ty] = (el.style.translate || '0px 0px').split(' ').map((s) => parseFloat(s) || 0);
+    el._drop = Object.assign({}, o.spec, { x: o.spec.x + tx, y: o.spec.y + ty });
+    // ответ хозяина не пришёл — вернуть карту на место
+    setTimeout(() => { if (el._drop && el.isConnected) { el._drop = null; snapEl(el); } }, 2600);
+  }
+  if (d.ghost) d.ghost.remove();
+  if (t.t === 'play') doAct({ t: 'play', c: d.k });
+  else if (t.t === 'cover') doAct({ t: 'cover', c: d.k, on: t.on });
+  else if (t.t === 'dump') doAct({ t: 'dump', c: d.k });
+  else if (t.t === 'bito') doAct({ t: 'bito' });
+  else if (t.t === 'take') doAct({ t: 'take' });
+  else if (t.t === 'draw') doAct({ t: 'draw' });
+  R.sel = null;
+  flushPend();
+}
+function snapEl(el) {
+  const tr = el.style.translate;
+  el.style.translate = '';
+  if (tr) el.animate([{ translate: tr }, { translate: '0px 0px' }], { duration: 220 });
+}
+
+function tap(g, x, y) {
+  const v = R.v;
+  if (v.phase !== 'play') return;
+  if (g.kind === 'hand') {
+    R.sel = R.sel === g.k ? null : g.k;
+    sfx('pick');
+    renderGame(v);
+    return;
+  }
+  if (g.kind === 'deck') { doAct({ t: 'draw' }); return; }
+  if (g.kind === 'table') {
+    const pair = v.table.find((p) => p.a === g.k || p.d === g.k);
+    if (R.sel && pair && pair.a === g.k && !pair.d) { const c = R.sel; R.sel = null; doAct({ t: 'cover', c, on: g.k }); return; }
+    tablePop(v, g.k, pair, x, y);
+    return;
+  }
+  if (g.kind === 'seat') { seatPop(v, g.p, x, y); return; }
+  if (g.kind === 'bg' && R.sel) {
+    const f = R.g.field;
+    if (y > R.g.mid.y - 10 && y < R.g.bar.y && x > f.x - 10 && x < f.x + f.w + 10) { const c = R.sel; R.sel = null; doAct({ t: 'play', c }); return; }
+    R.sel = null;
+    renderGame(v);
+  }
+}
+
+// ---------- всплывающие кнопки ----------
+function popAt(x, y, items) {
+  const el = $('#pop');
+  el.innerHTML = items.map((it, i) => `<button type="button" class="btn ${it.cls || ''}" data-i="${i}">${esc(it.t)}</button>`).join('');
+  el.hidden = false;
+  const W = window.innerWidth, H = window.innerHeight, r = el.getBoundingClientRect();
+  el.style.left = clamp(x - r.width / 2, 8, W - r.width - 8) + 'px';
+  el.style.top = clamp(y - r.height - 16, 8, H - r.height - 8) + 'px';
+  $$('button', el).forEach((b) => b.addEventListener('click', () => { el.hidden = true; items[+b.dataset.i].fn(); }));
+}
+function tablePop(v, k, pair, x, y) {
+  if (!pair) return;
+  const owner = pair.a === k ? pair.ap : pair.dp;
+  if (owner === v.me) {
+    if (pair.d === k || !pair.d) popAt(x, y, [{ t: 'Забрать карту', fn: () => doAct({ t: 'back', c: k }) }]);
+    return;
+  }
+  const t = pair.d === k ? 'Не бьётся!' : 'Не по правилам!';
+  popAt(x, y, [{ t, cls: 'warn', fn: () => doAct({ t: 'acc', c: k }) }]);
+}
+function seatPop(v, p, x, y) {
+  popAt(x, y, [{ t: 'Жульничает!', cls: 'warn', fn: () => doAct({ t: 'acc', w: p }) }]);
+}
+
+// ---------- крупный просмотр ----------
+function zoomCard(c) {
+  if (!c || !DECK.urls[c]) return;
+  const src = DECK.big[c] || cardSrc(c);
+  const s = openSheet(`<div class="zoom"><img id="zmImg" src="${src}" alt="${esc(cardName(c))}"><p><b>${esc(cardName(c))}</b><span>${esc(artName(c))}</span></p></div>`, { cls: 'zoomsh' });
+  s.el.addEventListener('click', () => s.close());
+  if (!DECK.big[c]) deckBig().then(() => { const im = $('#zmImg'); if (im && DECK.big[c]) im.src = DECK.big[c]; });
+}
+
+/* ===== js/55-ctrl.js ===== */
+// ===================== ПУЛЬТ ПАРТИИ =====================
+// Партия с ботами живёт на этом устройстве (hpd:solo) и сохраняется после каждого действия.
+// Боты ходят тем же act(), что и люди; пауза между их действиями — botDelay. Память ботов не сохраняется:
+// после перезапуска они «забывают» увиденное (как человек, отошедший от стола).
+
+function botLoop(c, onChange) {
+  return setInterval(() => {
+    const G = c.G;
+    if (!G || G.phase !== 'play' || R.drag) return;
+    const now = Date.now();
+    let changed = false;
+    for (let pid = 0; pid < G.players.length; pid++) {
+      const P = G.players[pid];
+      if (!P.bot) continue;
+      const B = c.mem[pid] || (c.mem[pid] = newBotMem());
+      if (B.next > now) continue;
+      let a = null;
+      try { a = botStep(G, pid, B, now); } catch (e) { a = null; }
+      if (a) { const r = act(G, pid, a); if (r.ok) changed = true; }
+      B.next = now + botDelay(a, P);
+      if (G.phase !== 'play') break;
+    }
+    if (changed) onChange();
+  }, 110);
+}
+
+function soloPlayers(opp, lvl) {
+  const names = BOT_NAMES.slice();
+  shuffleWith({ rs: newSeed() }, names);
+  const players = [{ name: SET.name || 'Вы', bot: 0 }];
+  for (let i = 0; i < opp; i++) players.push({ name: names[i], bot: lvl });
+  return players;
+}
+
+function soloCtrl(G) {
+  const c = { kind: 'solo', G, mem: {} };
+  c.view = () => viewFor(c.G, 0);
+  c.gid = () => 'solo-' + c.G.seed;
+  c.act = (a) => { const r = act(c.G, 0, a); c.save(); App.update(); return r; };
+  c.save = () => { store.set('solo', c.G); };
+  c.loop = botLoop(c, () => { c.save(); App.update(); });
+  c.again = () => {
+    const ps = c.G.players.map((p) => ({ name: p.bot ? p.name : SET.name || 'Вы', bot: p.bot }));
+    c.G = newGame({ players: ps, size: c.G.size });
+    c.mem = {};
+    c.save();
+    sfx('shuffle');
+    App.update();
+  };
+  c.leave = () => { clearInterval(c.loop); c.save(); if (App.ctrl === c) App.ctrl = null; };
+  c.finish = () => { clearInterval(c.loop); if (c.G.phase === 'over') store.del('solo'); else c.save(); if (App.ctrl === c) App.ctrl = null; };
+  return c;
+}
+function startSolo() {
+  const G = newGame({ players: soloPlayers(+SET.opp, +SET.lvl), size: +SET.size });
+  store.set('solo', G);
+  App.ctrl = soloCtrl(G);
+  sfx('shuffle');
+  App.update();
+}
+function resumeSolo() {
+  const G = store.get('solo', null);
+  if (!gameOk(G) || G.phase === 'over') return false;
+  App.ctrl = soloCtrl(G);
+  App.update();
+  return true;
+}
+
+// перерисовать то, что показывает пульт
+App.update = () => {
+  const c = App.ctrl;
+  if (!c) return;
+  const v = c.view();
+  if (!v) { if (c.waitScreen) c.waitScreen(); return; }
+  if (!DECK.ready) { if (c.waitScreen) c.waitScreen(); return; }
+  if (sheetOpen() && App.screen !== 'game') closeSheet();
+  renderGame(v);
+};
+
+/* ===== js/60-screens.js ===== */
+// ===================== ЭКРАНЫ: меню, новая партия, правила, настройки =====================
+
+const LVL_CHOICE = [1, 2, 3, 4, 5].map((l) => [l, BOT_LVL[l].name]);
+
+function showMenu() {
+  if (App.ctrl && App.ctrl.leave) App.ctrl.leave();
+  App.ctrl = null;
+  const solo = store.get('solo', null), net = store.get('net', null);
+  const canSolo = gameOk(solo) && solo.phase !== 'over';
+  const el = show('menu', `<div class="page menu"><div class="wrap">
+    <div class="crest">${crestSVG()}</div>
+    <h1 class="title">Harry Potter</h1>
+    <p class="lead center">Дурак подкидной, с переводом</p>
+    <div class="mbtns">
+      ${canSolo ? '<button class="btn" id="mCont">Продолжить партию</button>' : ''}
+      ${net ? `<button class="btn ${canSolo ? 'sec' : ''}" id="mNet">Вернуться в сетевую игру</button>` : ''}
+      <button class="btn ${canSolo || net ? 'sec' : ''}" id="mSolo">Играть с ботами</button>
+      <button class="btn sec" id="mWifi">По Wi‑Fi</button>
+      <button class="btn sec" id="mInet">По интернету</button>
+    </div>
+    <div class="links"><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
+  </div></div>`);
+  if ($('#mCont')) $('#mCont').onclick = () => { if (!resumeSolo()) showMenu(); };
+  if ($('#mNet')) $('#mNet').onclick = () => netResume();
+  $('#mSolo').onclick = () => (canSolo ? confirmSheet('Новая партия?', 'Начатая партия с ботами пропадёт.', 'Новая партия', showNewSolo) : showNewSolo());
+  $('#mWifi').onclick = () => netMenu('wifi');
+  $('#mInet').onclick = () => netMenu('mqtt');
+  $('#mRules').onclick = () => showRules(showMenu);
+  $('#mSet').onclick = () => showSettings(showMenu);
+  void el;
+}
+
+function showNewSolo() {
+  const el = show('new', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>С ботами</h1></div>
+    <div class="panel">
+      <div class="field"><label>Соперников</label>${segHTML('nsOpp', [[1, '1'], [2, '2'], [3, '3']], SET.opp)}</div>
+      <div class="field"><label>Боты</label>${segHTML('nsLvl', LVL_CHOICE, SET.lvl)}<p class="hint" id="nsLvlT"></p></div>
+      <div class="field"><label>Колода</label>${segHTML('nsSize', [[36, '36 карт'], [52, '52 карты']], SET.size)}</div>
+    </div>
+    <div class="mbtns"><button class="btn" id="nsGo">Начать</button></div>
+  </div></div>`);
+  onBack(el, showMenu);
+  const lvlText = () => { $('#nsLvlT').textContent = LVL_TEXT[SET.lvl] || ''; };
+  lvlText();
+  bindSeg('nsOpp', (x) => { SET.opp = +x; saveSettings(); });
+  bindSeg('nsLvl', (x) => { SET.lvl = +x; saveSettings(); lvlText(); });
+  bindSeg('nsSize', (x) => { SET.size = +x; saveSettings(); });
+  $('#nsGo').onclick = startSolo;
+}
+const LVL_TEXT = {
+  1: 'Ходит почти наугад, жульничество замечает редко.',
+  2: 'Играет просто, иногда ошибается.',
+  3: 'Играет аккуратно, в концовке считает карты.',
+  4: 'Почти не ошибается, многое замечает.',
+  5: 'Считает карты, ловит почти всё и жульничает хитрее всех.',
+};
+
+function showRules(back) {
+  const el = show('rules', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>Правила</h1></div>
+    <div class="panel prose">
+      <h2>Подкидной с переводом</h2>
+      <p>Колода — 36 карт (от шестёрки) или 52 (от двойки). Масти — четыре факультета. Нижняя карта колоды лежит открыто — это козырь.</p>
+      <p>Каждый сам берёт из колоды по шесть карт. Первым ходит тот, у кого младший козырь.</p>
+      <p>Ход — карта на стол. Отбивающийся кроет её старшей картой той же масти или козырем. Подкидывать можно карты того же достоинства, что уже лежат на столе. Подкидывают тот, кто ходил, и соседи отбивающегося.</p>
+      <p>В первом отбое — не больше пяти карт, потом — не больше шести и не больше, чем карт на руке у отбивающегося.</p>
+      <p><b>Перевод.</b> Пока ни одна карта не покрыта, отбивающийся может положить карту того же достоинства — отбиваться тогда следующему. Только картой: показать козырь нельзя.</p>
+      <p>Всё покрыто — стол уходит в бито, ходит отбившийся. Не отбился — забирает всё со стола, ходит следующий за ним.</p>
+      <p>После круга все добирают до шести: сначала тот, кто ходил, потом остальные по кругу, отбивавшийся — последним.</p>
+      <p>Колода кончилась: у кого не осталось карт — вышел. Последний с картами — дурак. Последние карты вышли одновременно — ничья.</p>
+      <h2>Как за настоящим столом</h2>
+      <p>Приложение ничего не запрещает и не подсказывает. Можно покрыть картой, которая не бьёт, подкинуть не то, взять лишнюю карту, недобрать или тайком сбросить карту в бито.</p>
+      <p>Заметили — ловите до начала следующего круга: коснитесь карты на столе («Не бьётся!», «Не по правилам!») или самого игрока («Жульничает!»).</p>
+      <p>Поймали — жульничество отменяется, а пойманный забирает всё со стола; если стол пуст — берёт штрафную карту. Обвинили зря — штрафную берёт тот, кто ловил.</p>
+      <p>Свою карту можно забрать со стола, пока её не покрыли.</p>
+      <h2>Управление</h2>
+      <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть, в бито — сбросить. Или коснитесь карты, потом стола.</p>
+      <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту. Долгое касание — карта крупно.</p>
+    </div>
+  </div></div>`);
+  onBack(el, back);
+}
+
+function settingsHTML() {
+  return `<div class="field"><label for="stName">Ваше имя</label><input type="text" id="stName" maxlength="14" value="${esc(SET.name)}" placeholder="Как вас назвать" autocomplete="off"></div>
+    <div class="field"><label>Стол</label><div class="felts" id="stFelt">${FELTS.map(([k, t]) => `<button type="button" class="felt-${k}" data-v="${k}" aria-pressed="${SET.felt === k}"><i></i><span>${t}</span></button>`).join('')}</div></div>
+    <div class="field"><label>Звук</label>${segHTML('stSnd', [['1', 'Включён'], ['0', 'Выключен']], SET.sound ? '1' : '0')}</div>`;
+}
+function bindSettings() {
+  $('#stName').addEventListener('input', (e) => { SET.name = cleanName(e.target.value); saveSettings(); });
+  $('#stFelt').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    SET.felt = b.dataset.v; saveSettings();
+    document.body.dataset.felt = SET.felt;
+    $$('button', $('#stFelt')).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  bindSeg('stSnd', (x) => { SET.sound = x === '1'; saveSettings(); if (SET.sound) { sndUnlock(); sfx('card'); } });
+}
+function showSettings(back) {
+  const el = show('settings', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>Настройки</h1></div>
+    <div class="panel">${settingsHTML()}</div>
+    <div class="panel small"><p class="hint">Версия ${esc(window.__BUILD || '')}</p><button class="btn sec" id="stUpd">Проверить обновление</button></div>
+    <p class="hint center">Личный фанатский проект, некоммерческий.</p>
+  </div></div>`);
+  onBack(el, back);
+  bindSettings();
+  $('#stUpd').onclick = () => window.__upd && window.__upd.manual();
+}
+
+// меню во время партии
+function gameMenu() {
+  const c = App.ctrl;
+  const s = openSheet(`<h2>Меню</h2>${settingsHTML()}
+    <div class="mbtns">
+      ${c && c.playersSheet ? '<button class="btn sec" id="gmPl">Игроки</button>' : ''}
+      <button class="btn sec" id="gmRules">Правила</button>
+      <button class="btn sec" id="gmExit">${c && c.kind === 'solo' ? 'В меню (партия сохранится)' : 'Выйти из игры'}</button>
+    </div><div class="acts"><button class="btn" data-close>Вернуться к игре</button></div>`, { onClose: () => { if (R.v) renderGame(R.v, true); } });
+  bindSettings();
+  if ($('#gmPl')) $('#gmPl').onclick = () => { s.close(); c.playersSheet(); };
+  $('#gmRules').onclick = () => {
+    s.close();
+    const v = R.v;
+    showRules(() => { App.screen = ''; if (App.ctrl) App.update(); else if (v) renderGame(v); });
+  };
+  $('#gmExit').onclick = () => {
+    s.close();
+    if (c && c.kind !== 'solo') confirmSheet('Выйти из игры?', c.kind === 'host' ? 'Вы хозяин: без вас партия остановится. Вернуться можно из меню.' : 'Вернуться можно из меню.', 'Выйти', () => { showMenu(); });
+    else showMenu();
+  };
+}
+
+/* ===== js/70-net.js ===== */
+// ===================== СЕТЬ: игра по коду комнаты =====================
+// Связь — через бесплатные публичные MQTT-брокеры (MQTT 3.1.1 поверх WebSocket), как в «Претендентах» и «Пантеоне».
+// Каждое сообщение уходит сразу на все брокеры из списка: не работает один — работают другие; копии отсеиваются по номеру.
+// Брокер только пересылает сообщения и ничего не хранит. Партию ведёт устройство хозяина, остальные получают от него
+// только то, что видит игрок (viewFor): чужих карт там нет. Своего сервера нет — ничего платить не нужно.
+const Net = (() => {
+  const DEFAULT = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const KEY = 'hpd:brokers';
+  const BASE = 'hp-durak-5c71';             // приставка тем: чтобы не пересекаться с чужими на общих брокерах
+  const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // без I, L, O, 0, 1 — их легко спутать
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const u8 = (a) => Uint8Array.from(a);
+  function cat(parts) { let n = 0; for (const p of parts) n += p.length; const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+  function mstr(s) { const b = enc.encode(s); return cat([u8([b.length >> 8, b.length & 255]), b]); }
+  function varint(n) { const out = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0); return out; }
+  const pkt = (first, body) => cat([u8([first, ...varint(body.length)]), body]);
+  function rid(n, abc = 'abcdefghijklmnopqrstuvwxyz0123456789') { const r = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of r) s += abc[x % abc.length]; return s; }
+  const newCode = () => rid(5, CODE_ABC);
+  const normCode = (s) => String(s || '').toUpperCase().split('').filter(c => CODE_ABC.includes(c)).join('').slice(0, 5);
+
+  function brokers() {
+    try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(x) && x.length) return x; } catch (e) { /* нет настройки */ }
+    return DEFAULT;
+  }
+  function setBrokers(list) {
+    try { if (list && list.length) localStorage.setItem(KEY, JSON.stringify(list)); else localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+  }
+  const available = () => typeof WebSocket === 'function';
+
+  // ---------- упаковка: JSON, большие сообщения — gzip (если браузер умеет) ----------
+  const canGzip = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+  async function encode(obj, gz) {
+    const raw = enc.encode(JSON.stringify(obj));
+    if (gz && canGzip() && raw.length > 700) {
+      const s = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+      return cat([u8([1]), new Uint8Array(await new Response(s).arrayBuffer())]);
+    }
+    return cat([u8([0]), raw]);
+  }
+  async function decode(b) {
+    if (!b || !b.length) return null;
+    if (b[0] === 0) return JSON.parse(dec.decode(b.subarray(1)));
+    if (b[0] === 1 && canGzip()) { const s = new Blob([b.subarray(1)]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(s).text()); }
+    return null;
+  }
+
+  // ---------- одно соединение с брокером ----------
+  class Conn {
+    constructor(url, hub) { this.url = url; this.hub = hub; this.ws = null; this.up = false; this.buf = new Uint8Array(0); this.pid = 0; this.tries = 0; this.closed = false; this.lastIn = 0; this.open(); }
+    open() {
+      if (this.closed || this.ws) return;
+      let ws;
+      try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { this.retry(); return; }
+      this.ws = ws; this.buf = new Uint8Array(0); this.t0 = Date.now();
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { this.lastIn = Date.now(); this.raw(pkt(0x10, cat([mstr('MQTT'), u8([4, 0x02, 0, 30]), mstr(this.hub.mqttId)]))); };
+      ws.onmessage = (e) => { if (typeof e.data !== 'string') this.feed(new Uint8Array(e.data)); };
+      ws.onclose = () => { if (this.ws !== ws) return; const was = this.up; this.up = false; this.ws = null; clearInterval(this.pt); if (was) this.hub.changed(); this.retry(); };
+      ws.onerror = () => { /* дальше придёт onclose */ };
+    }
+    retry() {
+      if (this.closed) return;
+      const d = Math.min(30000, 1000 * 2 ** Math.min(this.tries++, 5)) * (0.7 + Math.random() * 0.6);
+      clearTimeout(this.rt); this.rt = setTimeout(() => this.open(), d);
+    }
+    now() { clearTimeout(this.rt); this.tries = 0; if (!this.ws) this.open(); }
+    // бросить сокет, не дожидаясь, пока браузер закроет его сам, и открыть новый
+    drop() {
+      const ws = this.ws, was = this.up;
+      this.ws = null; this.up = false; clearInterval(this.pt); clearTimeout(this.ct);
+      if (ws) { try { ws.close(); } catch (e) { /* ignore */ } }
+      if (was) this.hub.changed();
+      this.tries = 0; clearTimeout(this.rt); this.open();
+    }
+    // после блокировки экрана сокет часто «мёртв», хотя числится открытым: спрашиваем сервер и, если он молчит, открываем заново
+    check(force) {
+      if (this.closed) return;
+      if (force) { this.drop(); return; }
+      if (!this.ws) { this.now(); return; }
+      if (!this.up) { if (Date.now() - (this.t0 || 0) > 8000) this.drop(); return; }
+      const t = Date.now(); this.raw(u8([0xC0, 0]));
+      clearTimeout(this.ct); this.ct = setTimeout(() => { if (!this.closed && this.up && this.lastIn < t) this.drop(); }, 2500);
+    }
+    raw(b) { try { if (this.ws && this.ws.readyState === 1) this.ws.send(b); } catch (e) { /* ignore */ } }
+    feed(chunk) {
+      this.lastIn = Date.now();
+      this.buf = this.buf.length ? cat([this.buf, chunk]) : chunk;
+      for (;;) {
+        if (this.buf.length < 2) return;
+        let len = 0, mul = 1, i = 1, b;
+        do { if (i >= this.buf.length) return; b = this.buf[i++]; len += (b & 127) * mul; mul *= 128; } while ((b & 128) && i < 5);
+        if (this.buf.length < i + len) return;
+        const first = this.buf[0], body = this.buf.slice(i, i + len);
+        this.buf = this.buf.slice(i + len);
+        this.handle(first, body);
+      }
+    }
+    handle(first, body) {
+      const type = first >> 4;
+      if (type === 2) { // CONNACK
+        if (body[1] !== 0) { try { this.ws.close(); } catch (e) { /* ignore */ } return; }
+        this.up = true; this.tries = 0;
+        for (const t of this.hub.topics) this.sub(t);
+        clearInterval(this.pt);
+        this.pt = setInterval(() => {
+          if (!this.ws) return;
+          if (Date.now() - this.lastIn > 30000) { this.drop(); return; } // связь «повисла»
+          this.raw(u8([0xC0, 0]));
+        }, 12000);
+        this.hub.changed();
+      } else if (type === 3) { // PUBLISH
+        const qos = (first >> 1) & 3, tl = (body[0] << 8) | body[1];
+        const topic = dec.decode(body.subarray(2, 2 + tl));
+        let o = 2 + tl;
+        if (qos > 0) { const id = (body[o] << 8) | body[o + 1]; o += 2; if (qos === 1) this.raw(u8([0x40, 2, id >> 8, id & 255])); }
+        this.hub.incoming(topic, body.slice(o));
+      }
+      // SUBACK и PINGRESP ответа не требуют
+    }
+    sub(topic) { this.pid = (this.pid % 65535) + 1; this.raw(pkt(0x82, cat([u8([this.pid >> 8, this.pid & 255]), mstr(topic), u8([0])]))); }
+    pub(topic, payload) { if (this.up) this.raw(pkt(0x30, cat([mstr(topic), payload]))); }
+    close() {
+      this.closed = true; clearTimeout(this.rt); clearInterval(this.pt); clearTimeout(this.ct);
+      const ws = this.ws; this.ws = null; this.up = false;
+      if (ws) { try { if (ws.readyState === 1) ws.send(u8([0xE0, 0])); ws.close(); } catch (e) { /* ignore */ } }
+    }
+  }
+
+  // ---------- все брокеры вместе ----------
+  class Hub {
+    constructor(onMsg, urls) {
+      this.mqttId = 'hpd' + rid(14);
+      this.topics = new Set(); this.onMsg = onMsg; this.onStatus = null; this.pend = [];
+      this.seen = new Set(); this.seenQ = [];
+      this.rq = Promise.resolve(); this.wq = Promise.resolve();
+      this.conns = (urls || brokers()).map(u => new Conn(u, this));
+      this.wake = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') for (const c of this.conns) c.check(); };
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.wake);
+      if (typeof window !== 'undefined') { window.addEventListener('online', this.wake); window.addEventListener('pageshow', this.wake); window.addEventListener('focus', this.wake); }
+    }
+    get online() { return this.conns.filter(c => c.up).length; }
+    get lastIn() { return Math.max(0, ...this.conns.map(c => c.lastIn || 0)); }
+    recheck(force) { for (const c of this.conns) c.check(force); }
+    changed() {
+      // связь появилась — отправить то, что накопилось, пока её не было
+      if (this.online && this.pend.length) { const q = this.pend; this.pend = []; for (const [t, b] of q) for (const c of this.conns) c.pub(t, b); }
+      if (this.onStatus) try { this.onStatus(this.online, this.conns.length); } catch (e) { /* ignore */ }
+    }
+    sub(topic) { this.topics.add(topic); for (const c of this.conns) if (c.up) c.sub(topic); }
+    pub(topic, obj, gz) {
+      this.wq = this.wq.then(() => encode(obj, gz)).then(b => {
+        if (!this.online) { this.pend.push([topic, b]); if (this.pend.length > 40) this.pend.shift(); return; }
+        for (const c of this.conns) c.pub(topic, b);
+      }).catch(() => { /* ignore */ });
+      return this.wq;
+    }
+    incoming(topic, bytes) {
+      this.rq = this.rq.then(() => decode(bytes)).then(m => {
+        if (!m || typeof m !== 'object' || !m.mid || this.seen.has(m.mid)) return;
+        this.seen.add(m.mid); this.seenQ.push(m.mid);
+        if (this.seenQ.length > 1500) this.seen.delete(this.seenQ.shift());
+        this.onMsg(topic, m);
+      }).catch(() => { /* битое сообщение — пропускаем */ });
+    }
+    close() {
+      for (const c of this.conns) c.close();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.wake);
+      if (typeof window !== 'undefined') { window.removeEventListener('online', this.wake); window.removeEventListener('pageshow', this.wake); window.removeEventListener('focus', this.wake); }
+    }
+  }
+
+  // ---------- комната: хозяин слушает …/h, гости — …/g ----------
+  // me — кто отправляет (номер устройства); каждое сообщение получает свой номер mid
+  function room(code, role, me, onMsg, onStatus, urls) {
+    const base = `${BASE}/${code}`;
+    const inT = role === 'host' ? `${base}/h` : `${base}/g`;
+    const outT = role === 'host' ? `${base}/g` : `${base}/h`;
+    const hub = new Hub((t, m) => { if (t === inT) onMsg(m); }, urls);
+    hub.onStatus = onStatus || null;
+    hub.sub(inT);
+    const tag = rid(6);
+    let k = 0;
+    return {
+      code, hub,
+      send(t, data, gz) { return hub.pub(outT, Object.assign({}, data || {}, { t, from: me, mid: `${tag}.${++k}` }), gz); },
+      close() { hub.close(); },
+      get online() { return hub.online; },
+      get total() { return hub.conns.length; },
+      recheck(force) { hub.recheck(force); },
+    };
+  }
+
+  // ---------- проверка одного сервера: соединиться и дождаться ответа (для экрана «Проверка устройства») ----------
+  function probe(url, ms = 6000) {
+    return new Promise((res) => {
+      const t0 = Date.now(); let ws = null, done = false;
+      const end = (ok, why) => { if (done) return; done = true; clearTimeout(tm); try { if (ws) { ws.onclose = null; ws.onerror = null; ws.close(); } } catch (e) { /* ignore */ } res({ url, ok, ms: Date.now() - t0, why: why || '' }); };
+      const tm = setTimeout(() => end(false, 'нет ответа'), ms);
+      try { ws = new WebSocket(url, ['mqtt']); } catch (e) { end(false, 'не открылось'); return; }
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { try { ws.send(pkt(0x10, cat([mstr('MQTT'), u8([4, 0x02, 0, 30]), mstr('hpd' + rid(14))]))); } catch (e) { end(false, 'не отправилось'); } };
+      ws.onmessage = (e) => { const b = typeof e.data === 'string' ? [] : new Uint8Array(e.data); const ok = (b[0] >> 4) === 2 && b[3] === 0; end(ok, ok ? '' : 'сервер отказал'); };
+      ws.onerror = () => end(false, 'ошибка соединения');
+      ws.onclose = () => end(false, 'закрыто');
+    });
+  }
+
+  return { DEFAULT, available, brokers, setBrokers, newCode, normCode, rid, room, encode, decode, canGzip, Hub, probe };
+})();
+
+/* ===== js/72-p2p.js ===== */
+// ===================== ИГРА ПО WI‑FI БЕЗ ИНТЕРНЕТА =====================
+// Как в «Претендентах»: устройства в одной сети Wi‑Fi соединяются напрямую (WebRTC, канал данных), без серверов.
+// Знакомятся через QR-код: хозяин показывает код-приглашение, гость его сканирует и показывает код-ответ,
+// хозяин сканирует ответ. В коде только то, что нужно для связи (имя и пароль соединения, отпечаток ключа, адреса
+// устройства в сети) — полное описание соединения (SDP) собирается обратно на месте, поэтому QR-код маленький.
+// Гостей может быть несколько (до трёх): у хозяина своё соединение с каждым (звезда).
+// По каналу идут те же сообщения, что и через MQTT-брокеры (Net.encode / Net.decode), — игра не замечает разницы.
+const P2P = (() => {
+  const available = () => typeof RTCPeerConnection === 'function';
+  const TAG = 'HPD1';
+  const GATHER_MS = 3000;   // сколько ждать адресов устройства
+  const CHUNK = 15000;      // большие сообщения режем на куски (у Safari и Chrome предел ~256 КБ, берём с запасом)
+
+  // ---------- код-приглашение и код-ответ ----------
+  const b64 = (u8) => btoa(String.fromCharCode(...u8)).replace(/=+$/, '');
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  function parseSdp(sdp) {
+    const g = (re) => { const m = sdp.match(re); return m ? m[1].trim() : ''; };
+    const fp = g(/a=fingerprint:(\S+ [0-9A-Fa-f:]+)/);
+    const [alg, hex] = fp.split(' ');
+    const cands = [];
+    for (const m of sdp.matchAll(/a=candidate:\S+ (\d) (udp|UDP) \d+ (\S+) (\d+) typ host/g)) {
+      if (m[1] !== '1') continue;
+      const ip = m[3];
+      if (/^(127\.|::1$|169\.254\.)/.test(ip) || /^fe80:/i.test(ip)) continue; // петля и «самоназначенные» адреса — мимо
+      if (!cands.some(c => c[0] === ip)) cands.push([ip, m[4]]);
+    }
+    // сначала IPv4 и имена .local, потом IPv6; не больше 6 адресов — код остаётся маленьким
+    cands.sort((a, b) => (a[0].includes(':') ? 1 : 0) - (b[0].includes(':') ? 1 : 0));
+    return { u: g(/a=ice-ufrag:(\S+)/), p: g(/a=ice-pwd:(\S+)/), alg: (alg || 'sha-256').toLowerCase(), fp: hex ? b64(Uint8Array.from(hex.split(':'), (x) => parseInt(x, 16))) : '', s: g(/a=setup:(\S+)/), mid: g(/a=mid:(\S+)/) || '0', c: cands.slice(0, 6) };
+  }
+  // HPD1|o|КОД|ufrag|pwd|отпечаток|setup|mid|адрес/порт;адрес/порт[|алгоритм]
+  function pack(kind, code, d) {
+    const parts = [TAG, kind, code, d.u, d.p, d.fp, d.s, d.mid, d.c.map(c => c[0] + '/' + c[1]).join(';')];
+    if (d.alg !== 'sha-256') parts.push(d.alg);
+    return parts.join('|');
+  }
+  function unpack(text) {
+    const s = String(text || '').trim().replace(/\s+/g, '');
+    const p = s.split('|');
+    if (p[0] !== TAG || (p[1] !== 'o' && p[1] !== 'a') || p.length < 9) return null;
+    const c = p[8] ? p[8].split(';').map(x => { const i = x.lastIndexOf('/'); return [x.slice(0, i), x.slice(i + 1)]; }).filter(x => x[0] && /^\d+$/.test(x[1])) : [];
+    try { unb64(p[5]); } catch (e) { return null; }
+    return { kind: p[1], code: p[2], u: p[3], p: p[4], fp: p[5], s: p[6] || 'actpass', mid: p[7] || '0', c, alg: p[9] || 'sha-256' };
+  }
+  function buildSdp(d) {
+    const hex = [...unb64(d.fp)].map(x => x.toString(16).padStart(2, '0').toUpperCase()).join(':');
+    return ['v=0', `o=- ${Date.now()} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', `a=group:BUNDLE ${d.mid}`, 'a=msid-semantic: WMS',
+      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+      `a=ice-ufrag:${d.u}`, `a=ice-pwd:${d.p}`, 'a=ice-options:trickle', `a=fingerprint:${d.alg} ${hex}`,
+      `a=setup:${d.s}`, `a=mid:${d.mid}`, 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
+  }
+  const cand = (d, c, i) => ({ candidate: `candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${c[0]} ${c[1]} typ host generation 0 ufrag ${d.u}`, sdpMid: d.mid, sdpMLineIndex: 0 });
+
+  function gather(pc) {
+    return new Promise((res) => {
+      if (pc.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, GATHER_MS);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  }
+
+  // ---------- соединение ----------
+  class Link {
+    constructor(code) {
+      this.code = code; this.pc = new RTCPeerConnection({ iceServers: [] }); this.dc = null; this.open = false; this.closed = false;
+      this.onmsg = null; this.onstate = null; this.parts = new Map(); this.why = '';
+      this.pc.addEventListener('connectionstatechange', () => {
+        const st = this.pc.connectionState;
+        if (st === 'failed' || st === 'closed') this.down(st === 'failed' ? 'не удалось соединиться' : '');
+      });
+    }
+    wire(dc) {
+      this.dc = dc; dc.binaryType = 'arraybuffer';
+      dc.onopen = () => { this.open = true; this.fire(); };
+      dc.onclose = () => this.down('связь прервалась');
+      dc.onmessage = (e) => { if (typeof e.data !== 'string') this.feed(new Uint8Array(e.data)); };
+      if (dc.readyState === 'open') { this.open = true; this.fire(); }
+    }
+    fire() { if (this.onstate) try { this.onstate(this); } catch (e) { /* ignore */ } }
+    down(why) { if (this.closed) return; const was = this.open; this.open = false; this.closed = true; this.why = why || ''; try { this.pc.close(); } catch (e) { /* ignore */ } if (was || why) this.fire(); }
+    // кадр: [0] + сообщение целиком, или [1, id(4), номер(2), всего(2)] + кусок
+    send(bytes) {
+      if (!this.open || !this.dc || this.dc.readyState !== 'open') return false;
+      try {
+        if (bytes.length <= CHUNK) { const f = new Uint8Array(bytes.length + 1); f[0] = 0; f.set(bytes, 1); this.dc.send(f); return true; }
+        const id = crypto.getRandomValues(new Uint8Array(4)), n = Math.ceil(bytes.length / CHUNK);
+        for (let i = 0; i < n; i++) {
+          const part = bytes.subarray(i * CHUNK, (i + 1) * CHUNK), f = new Uint8Array(part.length + 9);
+          f[0] = 1; f.set(id, 1); f[5] = i >> 8; f[6] = i & 255; f[7] = n >> 8; f[8] = n & 255; f.set(part, 9);
+          this.dc.send(f);
+        }
+        return true;
+      } catch (e) { return false; }
+    }
+    feed(f) {
+      if (!f.length || !this.onmsg) return;
+      if (f[0] === 0) { this.onmsg(f.subarray(1)); return; }
+      if (f[0] !== 1 || f.length < 9) return;
+      const id = String([...f.subarray(1, 5)]), i = (f[5] << 8) | f[6], n = (f[7] << 8) | f[8];
+      let e = this.parts.get(id); if (!e) { e = { n, got: 0, bits: new Array(n) }; this.parts.set(id, e); if (this.parts.size > 8) this.parts.delete(this.parts.keys().next().value); }
+      if (!e.bits[i]) { e.bits[i] = f.slice(9); e.got++; }
+      if (e.got === e.n) { this.parts.delete(id); let len = 0; for (const b of e.bits) len += b.length; const out = new Uint8Array(len); let o = 0; for (const b of e.bits) { out.set(b, o); o += b.length; } this.onmsg(out); }
+    }
+    close() { this.down(''); }
+  }
+
+  // хозяин: приглашение → (гость отвечает) → accept(ответ)
+  async function offer(code) {
+    const L = new Link(code);
+    L.wire(L.pc.createDataChannel('hp-durak', { ordered: true }));
+    await L.pc.setLocalDescription(await L.pc.createOffer());
+    await gather(L.pc);
+    const d = parseSdp(L.pc.localDescription.sdp);
+    L.text = pack('o', code, d); L.ncand = d.c.length;
+    L.accept = async (text) => {
+      const a = unpack(text);
+      if (!a || a.kind !== 'a') throw new Error('Это не код-ответ игры');
+      await L.pc.setRemoteDescription({ type: 'answer', sdp: buildSdp(a) });
+      for (let i = 0; i < a.c.length; i++) await L.pc.addIceCandidate(cand(a, a.c[i], i)).catch(() => {});
+      await L.pc.addIceCandidate(null).catch(() => {});
+    };
+    return L;
+  }
+  // гость: приглашение → ответ (его показать хозяину)
+  async function answer(text) {
+    const o = unpack(text);
+    if (!o || o.kind !== 'o') throw new Error('Это не код-приглашение игры');
+    const L = new Link(o.code);
+    L.pc.addEventListener('datachannel', (e) => L.wire(e.channel));
+    await L.pc.setRemoteDescription({ type: 'offer', sdp: buildSdp(o) });
+    for (let i = 0; i < o.c.length; i++) await L.pc.addIceCandidate(cand(o, o.c[i], i)).catch(() => {});
+    await L.pc.addIceCandidate(null).catch(() => {});
+    await L.pc.setLocalDescription(await L.pc.createAnswer());
+    await gather(L.pc);
+    const d = parseSdp(L.pc.localDescription.sdp);
+    L.text = pack('a', o.code, d); L.ncand = d.c.length; L.peerCand = o.c.length;
+    return L;
+  }
+
+  // ---------- комната поверх соединения: тот же вид, что у Net.room ----------
+  // соединение можно заменить (attach) — «Соединить заново по Wi‑Fi» после обрыва или перезапуска игры
+  function room(code, role, me, onMsg, onStatus) {
+    const tag = Net.rid(6), seen = new Set(), seenQ = [], pend = [];
+    let k = 0, link = null, wq = Promise.resolve(), rq = Promise.resolve();
+    const status = () => { if (onStatus) try { onStatus(link && link.open ? 1 : 0, 1); } catch (e) { /* ignore */ } };
+    const flush = () => { while (pend.length && link && link.open) { if (!link.send(pend[0])) break; pend.shift(); } };
+    const r = {
+      code, p2p: true,
+      get link() { return link; },
+      attach(L) {
+        if (link && link !== L) { link.onmsg = null; link.onstate = null; link.close(); }
+        link = L;
+        L.onmsg = (bytes) => {
+          rq = rq.then(() => Net.decode(bytes)).then(m => {
+            if (!m || typeof m !== 'object' || !m.mid || seen.has(m.mid)) return;
+            seen.add(m.mid); seenQ.push(m.mid); if (seenQ.length > 1500) seen.delete(seenQ.shift());
+            onMsg(m);
+          }).catch(() => { /* битое сообщение — пропускаем */ });
+        };
+        L.onstate = () => { if (L.open) flush(); status(); if (r.onlink) try { r.onlink(L); } catch (e) { /* ignore */ } };
+        if (L.open) { flush(); status(); }
+      },
+      send(t, data, gz) {
+        const obj = Object.assign({}, data || {}, { t, from: me, mid: `${tag}.${++k}` });
+        wq = wq.then(() => Net.encode(obj, gz)).then(b => {
+          if (!link || !link.open || !link.send(b)) { pend.push(b); if (pend.length > 40) pend.shift(); }
+        }).catch(() => { /* ignore */ });
+        return wq;
+      },
+      close() { if (link) { link.onmsg = null; link.onstate = null; link.close(); } link = null; },
+      get online() { return link && link.open ? 1 : 0; },
+      get total() { return 1; },
+      recheck() { flush(); },
+    };
+    return r;
+  }
+
+  return { available, offer, answer, room, unpack, pack, parseSdp, buildSdp, TAG };
+})();
+
+/* ===== js/75-online.js ===== */
+// ===================== СЕТЕВАЯ ИГРА: хозяин и гости =====================
+// Партию ведёт устройство хозяина: на нём живёт состояние (G) и боты. Гость отправляет свои действия и получает
+// от хозяина только то, что видит он сам (viewFor: чужих карт там нет). Связь — по коду комнаты (публичные
+// MQTT-брокеры, нужен интернет) или по Wi‑Fi напрямую (знакомство по QR-коду, интернет не нужен).
+// Ключ колоды хозяин передаёт гостю только по Wi‑Fi: это прямое соединение, зашифрованное (DTLS) от устройства
+// до устройства. Через брокеры (интернет) ключ не идёт никогда — гость по интернету отвечает на вопросы сам.
+// Сообщения: гость → хозяин: hello, act, ping, need, bye; хозяин → гости: lobby, st (вид партии), hb, full, end, dk (ключ, только Wi‑Fi).
+
+const DEV = (() => { let d = store.get('dev', ''); if (!d) { d = Net.rid(10); store.set('dev', d); } return d; })();
+const NET_OFF_MS = 25000;
+const MAX_GUESTS = 3;
+
+// ---------- связь хозяина ----------
+function mqttHostT(code, onMsg, onStatus) {
+  const room = Net.room(code, 'host', DEV, onMsg, onStatus);
+  return { kind: 'mqtt', send: (to, t, d, gz) => room.send(t, Object.assign({ to }, d || {}), gz), close: () => room.close(), online: () => room.online > 0, recheck: () => room.recheck() };
+}
+function wifiHostT(code, onMsg) {
+  const tag = Net.rid(6), seen = new Set();
+  let k = 0;
+  const T = {
+    kind: 'wifi', links: [],
+    attach(L) {
+      T.links = T.links.filter((x) => !x.closed);
+      T.links.push(L);
+      let q = Promise.resolve();
+      L.onmsg = (bytes) => {
+        q = q.then(() => Net.decode(bytes)).then((m) => {
+          if (!m || !m.mid || seen.has(m.mid)) return;
+          seen.add(m.mid);
+          if (m.from) L.dev = m.from;
+          onMsg(m);
+        }).catch(() => { /* битое сообщение */ });
+      };
+      L.onstate = () => { if (T.onlink) T.onlink(L); };
+    },
+    send(to, t, d, gz) {
+      const obj = Object.assign({}, d || {}, { t, to, from: DEV, mid: `${tag}.${++k}` });
+      Net.encode(obj, gz).then((b) => { for (const L of T.links) if (L.open && (!to || L.dev === to)) L.send(b); }).catch(() => {});
+    },
+    // ключ колоды — в одно соединение, сразу как оно открылось
+    sendKey(L) {
+      const obj = { t: 'dk', k: deckKeyB64(), from: DEV, mid: `${tag}.${++k}` };
+      Net.encode(obj, false).then((b) => { if (L.open) L.send(b); }).catch(() => {});
+    },
+    close() { for (const L of T.links) L.close(); T.links = []; },
+    online: () => T.links.some((L) => L.open),
+    recheck() {},
+  };
+  return T;
+}
+
+// ---------- хозяин ----------
+function hostCtrl(opt) {
+  const saved = opt.saved || {};
+  const c = {
+    kind: 'host', mode: opt.mode, code: opt.code,
+    G: saved.G || null, members: saved.members || [], mem: {},
+    nb: saved.nb != null ? saved.nb : 0, lvl: saved.lvl || SET.lvl, size: saved.size || SET.size,
+  };
+  c.view = () => (c.G ? viewFor(c.G, 0) : null);
+  c.gid = () => 'net-' + c.code + '-' + (c.G ? c.G.seed : 0);
+  const now = () => Date.now();
+  const onMsg = (m) => {
+    if (!m || !m.from || m.from === DEV) return;
+    const dev = m.from;
+    let mem = c.members.find((x) => x.dev === dev);
+    if (m.t === 'hello') {
+      if (!mem) {
+        if (c.G) { T.send(dev, 'full', { why: 'Партия уже идёт без вас' }); return; }
+        if (c.members.length + c.nb >= MAX_GUESTS) { T.send(dev, 'full', { why: 'За столом нет мест' }); return; }
+        mem = { dev, name: cleanName(m.name) || 'Гость', last: now(), pid: null };
+        c.members.push(mem);
+        toast(`${mem.name} за столом`);
+      } else if (m.name) mem.name = cleanName(m.name) || mem.name;
+      mem.last = now();
+      if (c.G && mem.pid != null) {
+        const P = c.G.players[mem.pid];
+        if (P && P.conv) { P.bot = 0; P.conv = 0; toast(`${mem.name} вернулся`); }
+        sendState(mem);
+        c.save();
+      }
+      lobbyOut();
+      softUpdate();
+      return;
+    }
+    if (!mem) return;
+    mem.last = now();
+    if (m.t === 'act' && c.G && mem.pid != null) {
+      const r = apply(mem.pid, m.a || {});
+      if (!r.ok) sendState(mem, r);
+    } else if (m.t === 'need') { if (c.G) sendState(mem); }
+    else if (m.t === 'bye') {
+      if (!c.G) { c.members = c.members.filter((x) => x !== mem); lobbyOut(); toast(`${mem.name} вышел`); }
+      else mem.last = 0;
+      softUpdate();
+    }
+  };
+  const T = opt.mode === 'wifi' ? wifiHostT(opt.code, onMsg) : mqttHostT(opt.code, onMsg, () => softUpdate());
+  c.T = T;
+  if (T.kind === 'wifi') T.onlink = (L) => { if (L.open) T.sendKey(L); softUpdate(); };
+
+  function lobbyOut() {
+    T.send(null, 'lobby', { host: SET.name || 'Хозяин', members: c.members.map((x) => x.name), nb: c.nb, lvl: c.lvl, size: c.size, started: !!c.G });
+  }
+  function sendState(mem, res) {
+    if (!c.G || mem.pid == null) return;
+    T.send(mem.dev, 'st', { v: viewFor(c.G, mem.pid), gid: c.gid(), res: res || null }, true);
+  }
+  function broadcast() { for (const mem of c.members) if (mem.pid != null) sendState(mem); }
+  function apply(pid, a) {
+    const r = act(c.G, pid, a);
+    if (!r.ok) return r;
+    broadcast();
+    c.save();
+    App.update();
+    return r;
+  }
+  function softUpdate() {
+    if (App.ctrl !== c) return;
+    if (App.screen === 'lobby' && !c.G) showLobbyHost();
+    else if (App.screen === 'game' && c.G && R.v) labels(R.v, R.g);
+  }
+  c.act = (a) => { if (!c.G) return { ok: false }; return apply(0, a); };
+  function seat() {
+    const names = BOT_NAMES.filter((n) => n !== SET.name && !c.members.some((m) => m.name === n));
+    shuffleWith({ rs: newSeed() }, names);
+    const players = [{ name: SET.name || 'Хозяин', bot: 0 }];
+    c.members.forEach((m, i) => { m.pid = i + 1; players.push({ name: m.name, bot: 0 }); });
+    for (let i = 0; i < c.nb && players.length < 4; i++) players.push({ name: names[i], bot: c.lvl });
+    return players;
+  }
+  c.start = () => {
+    const players = seat();
+    if (players.length < 2) { toast('Нужен хотя бы один соперник'); return; }
+    c.G = newGame({ players, size: c.size });
+    c.mem = {};
+    c.save();
+    lobbyOut();
+    broadcast();
+    sfx('shuffle');
+    App.update();
+  };
+  c.again = () => {
+    const ps = c.G.players.map((p, i) => ({ name: i === 0 ? SET.name || 'Хозяин' : p.name, bot: p.conv ? 0 : p.bot }));
+    c.G = newGame({ players: ps, size: c.G.size });
+    c.mem = {};
+    c.save();
+    broadcast();
+    sfx('shuffle');
+    App.update();
+  };
+  c.save = () => { store.set('net', { role: 'host', mode: c.mode, code: c.code, G: c.G, members: c.members.map((m) => ({ dev: m.dev, name: m.name, pid: m.pid, last: 0 })), nb: c.nb, lvl: c.lvl, size: c.size }); };
+  c.leave = () => { c.save(); clearInterval(c.hb); clearInterval(c.loop); T.close(); if (App.ctrl === c) App.ctrl = null; };
+  c.finish = () => { store.del('net'); T.send(null, 'end', {}); clearInterval(c.hb); clearInterval(c.loop); setTimeout(() => T.close(), 600); if (App.ctrl === c) App.ctrl = null; };
+  c.offline = (pid) => { const m = c.members.find((x) => x.pid === pid); const P = c.G && c.G.players[pid]; return !!m && !(P && P.conv) && now() - m.last > NET_OFF_MS; };
+  c.waitScreen = () => showLobbyHost();
+  c.lobbyOut = () => lobbyOut();
+  c.toBot = (pid) => {
+    const P = c.G && c.G.players[pid];
+    if (!P || P.bot) return;
+    P.bot = 3; P.conv = 1;
+    broadcast(); c.save(); App.update();
+  };
+  c.playersSheet = () => hostPlayersSheet(c);
+  c.loop = botLoop(c, () => { broadcast(); c.save(); App.update(); });
+  c.hb = setInterval(() => {
+    T.send(null, 'hb', {});
+    if (!c.G) lobbyOut();
+    softUpdate();
+  }, 8000);
+  setTimeout(lobbyOut, 800);
+  return c;
+}
+
+// ---------- гость ----------
+function guestCtrl(opt) {
+  const saved = opt.saved || {};
+  const c = { kind: 'guest', mode: opt.mode, code: opt.code, name: opt.name, gidS: saved.gid || '', v: saved.v || null, lobby: null, last: 0, got: false };
+  c.view = () => c.v;
+  c.gid = () => c.gidS;
+  const onMsg = (m) => {
+    if (!m || m.from === DEV) return;
+    if (m.to && m.to !== DEV) return;
+    c.last = Date.now();
+    if (m.t === 'dk') {
+      // ключ колоды принимаем только по Wi‑Fi
+      if (c.mode !== 'wifi') return;
+      if (DECK.ready) return;
+      deckAccept(m.k).then((ok) => {
+        if (!ok) { toast('Колода не подошла', 3000); return; }
+        toast('Колода получена');
+        if (App.ctrl === c) { if (c.v) App.update(); else showLobbyGuest(); }
+      });
+      return;
+    }
+    if (m.t === 'lobby') { c.got = true; c.lobby = m; if (!c.v && App.ctrl === c && App.screen === 'lobby') showLobbyGuest(); }
+    else if (m.t === 'st') {
+      c.got = true;
+      if (m.gid && m.gid !== c.gidS) c.gidS = m.gid;
+      c.v = m.v;
+      c.save();
+      if (App.ctrl !== c) return;
+      if (m.res && !m.res.ok && m.res.why) toast(m.res.why);
+      App.update();
+    } else if (m.t === 'full') { toast(m.why || 'Войти не получилось', 3500); c.finish(); showMenu(); }
+    else if (m.t === 'end') { toast('Хозяин закрыл игру', 3000); if (!c.v || c.v.phase !== 'over') { c.finish(); showMenu(); } }
+    else if (m.t === 'hb' && App.screen === 'lobby') showLobbyGuest();
+  };
+  let T;
+  if (opt.mode === 'wifi') {
+    const room = P2P.room(opt.code, 'guest', DEV, onMsg, () => { if (App.screen === 'lobby') showLobbyGuest(); });
+    T = { send: (t, d, gz) => room.send(t, d, gz), close: () => room.close(), online: () => room.online > 0, room };
+    if (opt.link) room.attach(opt.link);
+  } else {
+    const room = Net.room(opt.code, 'guest', DEV, onMsg, () => { if (App.screen === 'lobby') showLobbyGuest(); });
+    T = { send: (t, d, gz) => room.send(t, d, gz), close: () => room.close(), online: () => room.online > 0, room };
+  }
+  c.T = T;
+  const hello = () => T.send('hello', { name: c.name });
+  hello();
+  c.timer = setInterval(() => {
+    if (!c.got || Date.now() - c.last > NET_OFF_MS) hello(); else T.send('ping', {});
+    if (App.ctrl === c && App.screen === 'lobby') showLobbyGuest();
+    hostNote();
+  }, 4000);
+  function hostNote() {
+    const tbl = $('#tbl'), el = $('#hostOff');
+    const off = c.got && !c.hostOnline();
+    if (App.ctrl !== c || App.screen !== 'game' || !tbl) return;
+    if (off && !el) tbl.insertAdjacentHTML('beforeend', '<div class="wait-note" id="hostOff">Нет связи с хозяином — ждём, партия не пропадёт</div>');
+    else if (!off && el) el.remove();
+  }
+  c.act = (a) => { T.send('act', { a }); return { ok: true }; };
+  c.save = () => { store.set('net', { role: 'guest', mode: c.mode, code: c.code, name: c.name, v: c.v, gid: c.gidS }); };
+  c.leave = () => { c.save(); T.send('bye', {}); clearInterval(c.timer); setTimeout(() => T.close(), 400); if (App.ctrl === c) App.ctrl = null; };
+  c.finish = () => { store.del('net'); clearInterval(c.timer); T.send('bye', {}); setTimeout(() => T.close(), 400); if (App.ctrl === c) App.ctrl = null; };
+  c.hostOnline = () => c.last && Date.now() - c.last < NET_OFF_MS;
+  c.waitScreen = () => showLobbyGuest();
+  return c;
+}
+
+// ---------- экраны сетевой игры ----------
+function netMenu(mode) {
+  const wifi = mode === 'wifi';
+  const ok = wifi ? P2P.available() : Net.available();
+  const el = show('netmenu', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>${wifi ? 'По Wi‑Fi' : 'По интернету'}</h1></div>
+    <div class="panel"><p>${wifi
+    ? 'Устройства в одной сети Wi‑Fi соединяются напрямую — интернет не нужен. Один создаёт игру, остальные сканируют его QR-код. Колоду хозяин передаст сам.'
+    : 'Каждый играет у себя, нужен интернет. Один создаёт комнату и называет код из пяти знаков, остальные входят по нему. Колоду каждый открывает у себя сам.'}</p>
+    ${ok ? '' : '<p><b>Этот браузер не умеет такую связь.</b></p>'}</div>
+    <div class="panel">
+      <div class="field"><label for="nName">Ваше имя</label><input type="text" id="nName" maxlength="14" placeholder="Как вас назвать" value="${esc(SET.name)}" autocomplete="off"></div>
+      <div class="mbtns">
+        <button class="btn" id="nHost" ${ok ? '' : 'disabled'}>${wifi ? 'Создать игру' : 'Создать комнату'}</button>
+        ${wifi ? `<button class="btn sec" id="nJoinW" ${ok ? '' : 'disabled'}>Присоединиться</button>`
+    : `<div class="field"><label for="nCode">Код комнаты</label><input type="text" id="nCode" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" class="codefield"></div><button class="btn sec" id="nJoin" ${ok ? '' : 'disabled'}>Войти по коду</button>`}
+      </div>
+    </div>
+  </div></div>`);
+  onBack(el, showMenu);
+  const name = () => { const n = cleanName($('#nName').value); SET.name = n; saveSettings(); return n; };
+  $('#nName').addEventListener('input', () => name());
+  const needName = () => { if (!name()) { toast('Напишите имя'); $('#nName').focus(); return false; } return true; };
+  $('#nHost').onclick = () => {
+    if (!needName()) return;
+    const old = store.get('net', null);
+    const go = () => { store.del('net'); App.ctrl = hostCtrl({ mode, code: Net.newCode() }); App.ctrl.save(); showLobbyHost(); };
+    if (old) confirmSheet('Начать новую игру?', 'Прежняя сетевая игра на этом устройстве пропадёт.', 'Начать', go); else go();
+  };
+  if ($('#nJoin')) {
+    $('#nCode').addEventListener('input', (e) => { e.target.value = Net.normCode(e.target.value); });
+    $('#nJoin').onclick = () => {
+      if (!needName()) return;
+      const code = Net.normCode($('#nCode').value);
+      if (code.length !== 5) { toast('Код — пять букв и цифр'); return; }
+      document.activeElement && document.activeElement.blur();
+      store.del('net');
+      App.ctrl = guestCtrl({ mode, code, name: SET.name });
+      App.ctrl.save();
+      showLobbyGuest();
+    };
+  }
+  if ($('#nJoinW')) $('#nJoinW').onclick = () => { if (!needName()) return; wifiGuestJoin(null); };
+}
+
+function netResume() {
+  const s = store.get('net', null);
+  if (!s) { showMenu(); return; }
+  if (s.role === 'host') {
+    App.ctrl = hostCtrl({ mode: s.mode, code: s.code, saved: s });
+    if (s.mode === 'wifi' && s.members.length) setTimeout(() => toast('Соедините устройства заново: Меню → Игроки', 4000), 600);
+    if (s.G) App.update(); else showLobbyHost();
+  } else {
+    if (s.mode === 'wifi') { wifiGuestJoin(s); return; }
+    App.ctrl = guestCtrl({ mode: s.mode, code: s.code, name: s.name || SET.name, saved: s });
+    if (s.v) App.update(); else showLobbyGuest();
+  }
+}
+
+function netStatusHTML(c) {
+  if (c.mode === 'wifi') {
+    if (c.kind === 'host') { const n = c.T.links.filter((L) => L.open).length; return `<span class="netst"><i class="dot${n ? '' : ' wait'}"></i>Wi‑Fi: соединений ${n}</span>`; }
+    return `<span class="netst"><i class="dot${c.T.online() ? '' : ' off'}"></i>${c.T.online() ? 'Wi‑Fi: связь есть' : 'Wi‑Fi: нет связи'}</span>`;
+  }
+  const on = c.T.online();
+  return `<span class="netst"><i class="dot${on ? '' : ' off'}"></i>${on ? 'Интернет: связь есть' : 'Интернет: соединяюсь…'}</span>`;
+}
+
+function showLobbyHost() {
+  const c = App.ctrl;
+  if (!c || c.kind !== 'host') return;
+  if (c.G) { App.update(); return; }
+  const wifi = c.mode === 'wifi';
+  const free = MAX_GUESTS - c.members.length;
+  if (c.nb > free) c.nb = free;
+  const el = show('lobby', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>${wifi ? 'По Wi‑Fi' : 'Комната'}</h1>${netStatusHTML(c)}</div>
+    ${wifi ? '' : `<div class="panel"><p class="hint center">Код комнаты — назовите его остальным</p><div class="code">${esc(c.code)}</div></div>`}
+    <div class="panel"><h2>За столом</h2><div class="plist">
+      <div class="pli"><i class="dot"></i><b>${esc(SET.name || 'Хозяин')}</b><span class="tag">вы, хозяин</span></div>
+      ${c.members.map((m) => `<div class="pli"><i class="dot${Date.now() - m.last > NET_OFF_MS ? ' off' : ''}"></i><b>${esc(m.name)}</b><span class="tag">${Date.now() - m.last > NET_OFF_MS ? 'нет связи' : 'за столом'}</span></div>`).join('')}
+    </div>
+    ${wifi ? (free > 0 ? '<button class="btn sec wide" id="lbAdd">Добавить игрока по QR-коду</button>' : '') : '<p class="hint">Остальные: «По интернету» → код → «Войти по коду».</p>'}</div>
+    <div class="panel">
+      <div class="field"><label>Ботов</label>${segHTML('lbNb', [0, 1, 2, 3].filter((x) => x <= free).map((x) => [x, String(x)]), c.nb)}</div>
+      ${c.nb ? `<div class="field"><label>Боты</label>${segHTML('lbLvl', LVL_CHOICE, c.lvl)}</div>` : ''}
+      <div class="field"><label>Колода</label>${segHTML('lbSize', [[36, '36 карт'], [52, '52 карты']], c.size)}</div>
+    </div>
+    <div class="mbtns"><button class="btn" id="lbGo">Начать партию</button><button class="btn ghost" id="lbClose">Закрыть игру</button></div>
+  </div></div>`);
+  onBack(el, () => { c.leave(); showMenu(); });
+  bindSeg('lbNb', (v) => { c.nb = +v; c.save(); c.lobbyOut(); showLobbyHost(); });
+  bindSeg('lbLvl', (v) => { c.lvl = +v; c.save(); c.lobbyOut(); });
+  bindSeg('lbSize', (v) => { c.size = +v; c.save(); c.lobbyOut(); });
+  $('#lbGo').onclick = () => c.start();
+  $('#lbClose').onclick = () => { c.finish(); showMenu(); };
+  if ($('#lbAdd')) $('#lbAdd').onclick = () => wifiHostAdd(c);
+}
+
+function showLobbyGuest() {
+  const c = App.ctrl;
+  if (!c || c.kind !== 'guest') return;
+  if (c.v && DECK.ready) { App.update(); return; }
+  const l = c.lobby;
+  const deckNote = DECK.ready ? '' : `<p class="hint">${c.mode === 'wifi' ? 'Жду колоду от хозяина…' : 'Колода не открыта на этом устройстве.'}</p>`;
+  const el = show('lobby', `<div class="page"><div class="wrap">
+    <div class="topbar">${BACK}<h1>${c.mode === 'wifi' ? 'По Wi‑Fi' : 'Комната ' + esc(c.code)}</h1>${netStatusHTML(c)}</div>
+    <div class="panel">${l ? `<h2>За столом</h2><div class="plist"><div class="pli"><i class="dot"></i><b>${esc(l.host)}</b><span class="tag">хозяин</span></div>${l.members.map((n) => `<div class="pli"><i class="dot"></i><b>${esc(n)}</b><span class="tag">${n === c.name ? 'вы' : ''}</span></div>`).join('')}</div>`
+    + `<p class="hint">Колода ${l.size} ${plural(l.size, 'карта', 'карты', 'карт')}${l.nb ? `, ботов: ${l.nb}` : ''}. Ждём, когда хозяин начнёт.</p>`
+    : `<p>Соединяюсь с хозяином…</p><p class="hint">${c.mode === 'wifi' ? 'Оба устройства должны быть в одной сети Wi‑Fi.' : 'Проверьте код комнаты: у хозяина комната должна быть открыта.'}</p>`}${deckNote}</div>
+    <div class="mbtns"><button class="btn sec" id="lgLeave">Выйти</button></div>
+  </div></div>`);
+  onBack(el, () => { c.leave(); DECK.ready ? showMenu() : showLock(showMenu); });
+  $('#lgLeave').onclick = () => { c.finish(); DECK.ready ? showMenu() : showLock(showMenu); };
+}
+
+function hostPlayersSheet(c) {
+  const G = c.G;
+  const rows = c.members.map((m) => {
+    const P = G.players[m.pid];
+    const off = Date.now() - m.last > NET_OFF_MS;
+    const st = P.conv ? 'за него играет бот' : P.place ? 'вышел' : off ? 'нет связи' : 'играет';
+    return `<div class="pli"><i class="dot${off && !P.conv ? ' off' : ''}"></i><b>${esc(m.name)}</b><span class="tag">${st}</span>${!P.place && !P.conv && G.phase === 'play' ? `<button class="btn sec sm" data-bot="${m.pid}">Ботом</button>` : ''}</div>`;
+  }).join('');
+  const s = openSheet(`<h2>Игроки</h2>${netStatusHTML(c)}<div class="plist">${rows || '<p class="hint">Других игроков нет.</p>'}</div>`
+    + '<p class="hint">«Ботом» — если игрок пропал: за него будет ходить бот. Вернётся — снова будет играть сам.</p>'
+    + (c.mode === 'wifi' ? '<button class="btn sec wide" id="psWifi">Соединить игрока по QR-коду</button>' : '')
+    + '<div class="acts"><button class="btn sec" data-close>Закрыть</button></div>');
+  $$('[data-bot]', s.el).forEach((b) => b.addEventListener('click', () => { s.close(); c.toBot(+b.dataset.bot); }));
+  if ($('#psWifi')) $('#psWifi').onclick = () => { s.close(); wifiHostAdd(c); };
+}
+
+// ---------- Wi‑Fi: QR-коды и камера ----------
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) { res(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.dataset.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('нет файла ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function qrSvg(text) {
+  await loadScript('vendor-qr.js');
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), m = 4, w = n + 2 * m;
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR-код"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+function camOpen(box, onText) {
+  const st = { stream: null, stop: false };
+  const v = document.createElement('video');
+  v.setAttribute('playsinline', ''); v.muted = true; v.autoplay = true; v.className = 'cam';
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const BD = typeof BarcodeDetector === 'function' ? (() => { try { return new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { return null; } })() : null;
+  const end = () => { st.stop = true; if (st.stream) for (const t of st.stream.getTracks()) t.stop(); st.stream = null; };
+  const read = (img) => { const f = typeof jsQR === 'function' ? jsQR : (window.jsQR && window.jsQR.default); const r = f ? f(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }) : null; return r ? r.data : ''; };
+  const tick = async () => {
+    if (st.stop) return;
+    if (!box.isConnected) { end(); return; }
+    if (v.readyState >= 2 && v.videoWidth) {
+      let txt = '';
+      try {
+        if (BD) { const r = await BD.detect(v); txt = r && r[0] ? r[0].rawValue : ''; }
+        if (!txt) { const k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight)); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); cx.drawImage(v, 0, 0, cv.width, cv.height); txt = read(cx.getImageData(0, 0, cv.width, cv.height)); }
+      } catch (e) { /* кадр не прочитался */ }
+      if (txt && txt.startsWith(P2P.TAG + '|') && !st.stop) { end(); onText(txt); return; }
+    }
+    setTimeout(tick, 150);
+  };
+  (async () => {
+    try {
+      await loadScript('vendor-jsqr.js').catch(() => {});
+      st.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (st.stop) { end(); return; }
+      v.srcObject = st.stream; box.innerHTML = ''; box.appendChild(v); await v.play().catch(() => {});
+      tick();
+    } catch (e) {
+      box.innerHTML = `<p class="hint">Камера ${e && e.name === 'NotAllowedError' ? 'не разрешена' : 'недоступна'}. Можно передать код текстом — ниже.</p>`;
+    }
+  })();
+  return { stop: end };
+}
+async function camWarm() { try { return await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); } catch (e) { return null; } }
+const stopStream = (s) => { if (s) for (const t of s.getTracks()) t.stop(); };
+const WIFI_HELP = '<p class="hint">Оба устройства — в одной сети Wi‑Fi, интернет не нужен. Не соединяется — значит, эта сеть не пускает устройства друг к другу (так бывает в гостевых сетях): включите режим модема на одном телефоне и подключите к нему второе устройство.</p>';
+
+function copyText(text) {
+  if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Скопировано'), () => toast('Не удалось скопировать'));
+}
+
+// хозяин: приглашение → ответ гостя → связь
+async function wifiHostAdd(c) {
+  const s = openSheet(`<h2>Игрок по Wi‑Fi</h2><div id="wBox"><p>Готовлю код… Если спросит про камеру — разрешите: ею вы прочитаете ответ второго устройства.</p></div>${WIFI_HELP}<div class="acts"><button class="btn sec" data-close>Закрыть</button></div>`);
+  const box = $('#wBox');
+  const warm = await camWarm();
+  let L;
+  try { L = await P2P.offer(c.code); } catch (e) { stopStream(warm); box.innerHTML = '<p>Браузер не дал открыть соединение.</p>'; return; }
+  stopStream(warm);
+  if (!s.el.isConnected || App.ctrl !== c) { L.close(); return; }
+  c.T.attach(L);
+  const qr = await qrSvg(L.text);
+  box.innerHTML = `<p><b>1.</b> На втором устройстве: «По Wi‑Fi» → «Присоединиться» — и наведите камеру на этот код.</p><div class="qrbox">${qr}</div>`
+    + '<p><b>2.</b> Второе устройство покажет свой код — отсканируйте его.</p><div class="mbtns"><button class="btn" id="wScan">Сканировать ответ</button><button class="btn sec" id="wTxt">Передать текстом</button></div><div id="wCam"></div>';
+  const accept = async (text) => {
+    try { await L.accept(text); } catch (e) { toast(e.message || 'Это не код-ответ'); return; }
+    box.innerHTML = '<p>Соединяю…</p>';
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (L.open) { clearInterval(timer); toast('Устройство подключено'); s.close(); if (App.screen === 'lobby') showLobbyHost(); return; }
+      if (L.closed || Date.now() - t0 > 25000) { clearInterval(timer); if (s.el.isConnected) box.innerHTML = `<p>Не соединились${L.why ? ': ' + esc(L.why) : ''}. Проверьте, что оба устройства в одной сети Wi‑Fi, и попробуйте снова.</p>`; }
+    }, 300);
+  };
+  $('#wScan').onclick = () => { camOpen($('#wCam'), accept); };
+  $('#wTxt').onclick = () => {
+    $('#wCam').innerHTML = `<p class="hint">Отправьте этот текст второму устройству, а его ответ вставьте ниже.</p><textarea class="codein" readonly>${esc(L.text)}</textarea><button class="btn sec" id="wCopy">Поделиться кодом</button><textarea class="codein" id="wIn" placeholder="Вставьте ответ"></textarea><button class="btn" id="wOk">Соединить</button>`;
+    $('#wCopy').onclick = () => copyText(L.text);
+    $('#wOk').onclick = () => accept($('#wIn').value);
+  };
+}
+
+// гость: сканировать приглашение → показать ответ → связь (и ключ колоды, если её ещё нет)
+async function wifiGuestJoin(saved, fromLock) {
+  const back = () => { if (cam) cam.stop(); if (App.ctrl && App.ctrl.kind === 'guest') App.ctrl.finish(); if (fromLock || !DECK.ready) showLock(showMenu); else showMenu(); };
+  const el = show('lobby', `<div class="page"><div class="wrap"><div class="topbar">${BACK}<h1>Присоединиться</h1></div>
+    ${SET.name ? '' : '<div class="panel"><div class="field"><label for="wjName">Ваше имя</label><input type="text" id="wjName" maxlength="14" placeholder="Как вас назвать" autocomplete="off"></div></div>'}
+    <div class="panel" id="wjBox"><p>Наведите камеру на QR-код хозяина (у него: «Добавить игрока по QR-коду»).</p><div id="wjCam"></div>
+    <button class="btn sec" id="wjTxt">Вставить код текстом</button></div>${WIFI_HELP}</div></div>`);
+  onBack(el, back);
+  if ($('#wjName')) $('#wjName').addEventListener('input', (e) => { SET.name = cleanName(e.target.value); saveSettings(); });
+  let cam = null;
+  const go = async (text) => {
+    if (cam) cam.stop();
+    const box = $('#wjBox');
+    box.innerHTML = '<p>Готовлю ответ…</p>';
+    const warm = await camWarm();
+    let L;
+    try { L = await P2P.answer(text); } catch (e) { stopStream(warm); box.innerHTML = `<p>${esc(e.message || 'Это не код-приглашение')}</p>`; return; }
+    stopStream(warm);
+    const name = (saved && saved.name) || SET.name || 'Гость';
+    const ctrl = guestCtrl({ mode: 'wifi', code: L.code, name, link: L, saved: saved && saved.code === L.code ? saved : null });
+    App.ctrl = ctrl;
+    ctrl.save();
+    const qr = await qrSvg(L.text);
+    if (App.ctrl !== ctrl) return;
+    box.innerHTML = `<p>Покажите этот код хозяину — пусть нажмёт «Сканировать ответ».</p><div class="qrbox">${qr}</div><button class="btn sec" id="wjShare">Передать текстом</button><p class="hint" id="wjSt">Ждём соединения…</p>`;
+    $('#wjShare').onclick = () => copyText(L.text);
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (App.ctrl !== ctrl) { clearInterval(timer); return; }
+      if (L.open) { clearInterval(timer); toast('Связь по Wi‑Fi есть'); if (ctrl.v && DECK.ready) App.update(); else showLobbyGuest(); return; }
+      if (L.closed || Date.now() - t0 > 60000) { clearInterval(timer); const st = $('#wjSt'); if (st) st.textContent = 'Не соединились. Проверьте, что оба устройства в одной сети Wi‑Fi, и попробуйте снова.'; }
+    }, 400);
+  };
+  cam = camOpen($('#wjCam'), go);
+  $('#wjTxt').onclick = () => {
+    if (cam) cam.stop();
+    $('#wjCam').innerHTML = '<textarea class="codein" id="wjIn" placeholder="Вставьте код хозяина"></textarea><button class="btn" id="wjOk">Дальше</button>';
+    $('#wjTxt').remove();
+    $('#wjOk').onclick = () => go($('#wjIn').value);
+  };
+}
+
+/* ===== js/95-boot.js ===== */
+// ===================== ЗАПУСК, САМООБНОВЛЕНИЕ, РАБОТА БЕЗ ИНТЕРНЕТА =====================
+// В начале index.html лежит метка сборки <meta name="app-build">. При открытии, при возврате в приложение
+// и раз в 10 минут скачиваем начало свежего index.html и сравниваем метки. Нашлась новая сборка:
+// если вы ничем не заняты (меню, правила) — перезагружаемся сразу; если идёт партия — плашка «Обновить».
+// Партия сохраняется после каждого действия, так что обновление ничего не теряет и после него открывается снова.
+
 (() => {
   'use strict';
-
-  // ---------- хранилище: localStorage может быть недоступен (частный режим) — тогда просто не сохраняем ----------
-  const APP_KEY = 'app-' + location.pathname.replace(/[^a-z0-9]+/gi, '-'); // у каждого приложения на github.io свой ключ
-  const store = {
-    get(k, def) { try { const v = localStorage.getItem(APP_KEY + ':' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
-    set(k, v) { try { localStorage.setItem(APP_KEY + ':' + k, JSON.stringify(v)); } catch (e) { /* нет хранилища */ } }
-  };
-
-  const $ = (s) => document.querySelector(s);
-  let toastTm = 0;
-  function toast(text, ms) {
-    const el = $('#toast');
-    el.textContent = text;
-    el.classList.add('on');
-    clearTimeout(toastTm);
-    toastTm = setTimeout(() => el.classList.remove('on'), ms || 2400);
-  }
-
-  // ---------- тема: как в системе / светлая / тёмная ----------
-  function applyTheme(t) {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
-    document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === (t || 'auto'))));
-  }
-  applyTheme(store.get('theme', 'auto'));
-  document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
-    store.set('theme', b.dataset.themeSet);
-    applyTheme(b.dataset.themeSet);
-  }));
-
-  // ---------- пример: счётчик ----------
-  let count = store.get('count', 0);
-  const showCount = () => { $('#count').textContent = count; store.set('count', count); };
-  $('#plus').addEventListener('click', () => { count++; showCount(); });
-  $('#minus').addEventListener('click', () => { count--; showCount(); });
-  $('#reset').addEventListener('click', () => { count = 0; showCount(); });
-  showCount();
-
-  // ---------- пример: заметка (сохраняется при каждом вводе) ----------
-  const note = $('#note');
-  note.value = store.get('note', '');
-  note.addEventListener('input', () => store.set('note', note.value));
-
-  // ---------- самообновление ----------
-  // В начале index.html лежит метка сборки <meta name="app-build">, её ставит tools/stamp.py.
-  // При открытии, при возврате в приложение и раз в 10 минут скачиваем начало свежего index.html (несколько КБ)
-  // и сравниваем метки. Нашлась новая сборка: если человек ничем не занят — перезагружаемся сразу,
-  // если занят (см. isBusy) — показываем плашку «Обновить».
   const BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+  window.__BUILD = BUILD;
   const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol);
-  const UPD_KEY = APP_KEY + ':upd';
+  const UPD_KEY = 'hpd:upd';
   let updNew = null, updAt = 0, updBusy = false, updGoing = false;
-  $('#ver').textContent = BUILD || '—';
 
-  // «Посреди работы»: курсор в поле ввода или приложение само сказало, что занято.
-  // В своём приложении добавьте сюда свои условия (идёт тест, открыто окно, не сохранена форма…).
-  window.appBusy = window.appBusy || (() => false);
+  // «занят»: идёт партия или бой, открыто окно, курсор в поле ввода
+  window.appBusy = () => App.screen === 'game' || App.screen === 'lobby' || App.screen === 'lock' || sheetOpen() || !!App.ctrl;
   function isBusy() {
     const a = document.activeElement;
     if (a && (a.matches('input, textarea, select') || a.isContentEditable)) return true;
     try { return !!window.appBusy(); } catch (e) { return false; }
   }
-
   const updGet = () => { try { return JSON.parse(sessionStorage.getItem(UPD_KEY) || 'null'); } catch (e) { return null; } };
   const updPut = (v) => { try { if (v) sessionStorage.setItem(UPD_KEY, JSON.stringify(v)); else sessionStorage.removeItem(UPD_KEY); } catch (e) { /* нет хранилища */ } };
 
@@ -325,7 +3217,6 @@
     const tm = setTimeout(() => ctl && ctl.abort(), 9000);
     let found = null;
     try {
-      // ?upd=время — чтобы не получить старую копию из кэша браузера или GitHub Pages
       const r = await fetch(location.pathname + '?upd=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-4095' }, signal: ctl ? ctl.signal : undefined });
       let txt = '';
       if (r.body && r.body.getReader && typeof TextDecoder === 'function') {
@@ -344,24 +3235,23 @@
     clearTimeout(tm); updBusy = false;
     return found;
   }
-
   function updTick() {
     if (!updNew || updGoing) return;
     const tried = updGet();
-    // защита от петли: если уже дважды за 10 минут пытались обновиться до этой сборки — только плашка
     const looping = tried && tried.to === updNew && tried.n >= 2 && Date.now() - tried.at < 600000;
     if (isBusy() || looping) updBar(true); else updGo();
   }
-
   function updGo() {
     if (!updNew || updGoing) return;
     updGoing = true;
     const tried = updGet();
     updPut({ to: updNew, at: Date.now(), n: tried && tried.to === updNew ? (tried.n || 0) + 1 : 1 });
+    if (App.ctrl && App.ctrl.save) App.ctrl.save();
+    // после обновления — сразу обратно в партию
+    try { if (App.ctrl) sessionStorage.setItem('hpd:resume', App.ctrl.kind === 'solo' ? 'solo' : 'net'); } catch (e) { /* нет хранилища */ }
     toast('Обновляю приложение…', 2000);
-    setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(updNew) + location.hash), 600);
+    setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(updNew) + location.hash), 500);
   }
-
   function updBar(on) {
     let el = document.getElementById('updbar');
     if (!on) { if (el) el.remove(); return; }
@@ -369,9 +3259,7 @@
     el = document.createElement('div');
     el.id = 'updbar';
     el.setAttribute('role', 'status');
-    el.innerHTML = '<span><b>Вышла новая версия</b><small>Обновление займёт пару секунд</small></span>'
-      + '<button type="button" class="btn" data-upd="go">Обновить</button>'
-      + '<button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
+    el.innerHTML = '<span><b>Вышла новая версия</b><small>Партия сохранится</small></span><button type="button" class="btn" data-upd="go">Обновить</button><button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-upd]');
       if (!b) return;
@@ -379,28 +3267,46 @@
     });
     document.body.appendChild(el);
   }
-
-  $('#checkupd').addEventListener('click', async () => {
-    if (!UPD_ON) { toast('Проверка работает только на сайте'); return; }
-    toast('Проверяю…', 1200);
-    const f = await updCheck(true);
-    if (!f) toast('Это последняя версия');
-  });
+  window.__upd = {
+    get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; },
+    check: () => updCheck(true), busy: isBusy,
+    async manual() {
+      if (!UPD_ON) { toast('Проверка работает только на сайте'); return; }
+      toast('Проверяю…', 1200);
+      const f = await updCheck(true);
+      if (!f) toast('Это последняя версия');
+    },
+  };
 
   if (UPD_ON) {
     const was = updGet();
     if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast('Приложение обновлено'), 500); }
-    // убираем ?v=… из адреса после обновления
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(true); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) updCheck(true); });
     window.addEventListener('online', () => updCheck(true));
+    // работа без интернета
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  // для проверок (tools/check.js)
-  window.__upd = { get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy };
+  // уходим из приложения — сохранить партию
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && App.ctrl && App.ctrl.save) App.ctrl.save(); });
+  window.addEventListener('pagehide', () => { if (App.ctrl && App.ctrl.save) App.ctrl.save(); });
+
+  // запуск: колода (ключ на устройстве или вопросы), потом меню или прерванная обновлением партия
+  const route = () => {
+    let back = '';
+    try { back = sessionStorage.getItem('hpd:resume') || ''; sessionStorage.removeItem('hpd:resume'); } catch (e) { /* нет хранилища */ }
+    if (back === 'solo' && resumeSolo()) return;
+    if (back === 'net' && store.get('net', null)) { netResume(); return; }
+    showMenu();
+  };
+  document.body.dataset.felt = SET.felt;
+  deckSavedKey().then((raw) => {
+    if (raw) { DECK.raw = raw; openDeck(route); } else showLock(route);
+  }).catch(() => showLock(route));
 })();
 </script>
 </body>
