@@ -105,7 +105,7 @@ function showSettings(back) {
   const el = show('settings', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>Настройки</h1></div>
     <div class="panel">${settingsHTML()}</div>
-    <div class="panel small"><p class="hint">Версия ${esc(window.__BUILD || '')}</p><button class="btn sec" id="stUpd">Проверить обновление</button></div>
+    <div class="panel small"><p class="hint" id="stVer">Версия ${esc(window.__VER || '—')}</p><button class="btn sec" id="stUpd">Проверить обновление</button></div>
     <p class="hint center">Личный фанатский проект, некоммерческий.</p>
   </div></div>`);
   onBack(el, back);
