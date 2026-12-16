@@ -51,6 +51,6 @@ async function unlock(page) {
   }
   await magicGone(page);
 }
-const magicGone = (page) => page.waitForFunction(() => !document.querySelector('.magic'), null, { timeout: 20000 });
+const magicGone = (page) => page.waitForFunction(() => !document.querySelector('.magic'), null, { timeout: 40000 });
 
 module.exports = { ROOT, WORK, serve, unlock, magicGone, TEST_A, ensureTestDeck };

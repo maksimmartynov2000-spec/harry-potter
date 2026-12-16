@@ -26,9 +26,12 @@ const DEVICES = [
   ['ipadmini', 744, 1133], ['iphone-se', 375, 667], ['macbook', 1512, 900],
 ];
 
+// экран загрузки в проверках — 1,5 с вместо 18 (кроме проверки самой загрузки)
+const fastLoad = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('hpd:magicms', '1500'); } catch (e) { /* нет хранилища */ } });
 async function open(w, h, opt) {
   opt = opt || {};
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: opt.scheme || 'light', deviceScaleFactor: 1, hasTouch: !opt.mouse, serviceWorkers: opt.sw ? 'allow' : 'block' });
+  if (!opt.realLoad) await fastLoad(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e.message || e)));
@@ -85,7 +88,7 @@ async function deal(page) {
 // ---------- колода ----------
 async function lockTest() {
   console.log('Колода по двум вопросам:');
-  const { ctx, page, errs } = await open(393, 852, { scheme: 'dark' });
+  const { ctx, page, errs } = await open(393, 852, { scheme: 'dark', realLoad: true });
   await page.waitForSelector('#lkA');
   await shot(page, 'lock-dark');
   ok(await page.evaluate(() => App.screen === 'lock'), 'без ключа — экран с вопросами');
@@ -106,7 +109,7 @@ async function lockTest() {
   await shot(page, 'loading');
   await magicGone(page);
   const dt = Date.now() - tl + 1500;
-  ok(dt >= 3000 && dt < 9000, `загрузка — несколько секунд (${(dt / 1000).toFixed(1)} с)`);
+  ok(dt >= 17000 && dt < 26000, `загрузка — около 18 секунд (${(dt / 1000).toFixed(1)} с)`);
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
   // вся колода из меню
@@ -396,6 +399,7 @@ async function net() {
   const cH = await browser.newContext({ viewport: { width: 834, height: 1194 }, hasTouch: true, serviceWorkers: 'block' });
   const cG = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
   await fakeNet(cH, pages); await fakeNet(cG, pages);
+  await fastLoad(cH); await fastLoad(cG);
   const H = await cH.newPage(), G = await cG.newPage();
   pages.push(H, G);
   const errs = [];
