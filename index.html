@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-16·1407c157">
+<meta name="app-build" content="2026-12-16·72591e16">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -47,8 +47,25 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 /* ---------- страницы меню ---------- */
 .page { min-height: 100dvh; padding: calc(var(--sat) + 14px) calc(var(--sar) + 16px) calc(var(--sab) + 24px) calc(var(--sal) + 16px); }
 .wrap { max-width: 560px; margin: 0 auto; }
-.crest { width: 104px; margin: 18px auto 6px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
-.crest svg { display: block; width: 100%; }
+.crest { width: 156px; margin: 14px auto 4px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .28)); }
+
+/* ---------- герб (43-crest.js): медальон, щиток «HP», лента ---------- */
+.hcrest { position: relative; width: 100%; padding-bottom: 13%; }
+.hc-disc { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.hc-svg, .hc-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 50%; }
+.hc-img { object-fit: cover; }
+.hc-img.new { animation: hcIn 1.4s ease-out; }
+@keyframes hcIn { from { opacity: 0; filter: brightness(1.8); } to { opacity: 1; filter: none; } }
+.hc-hp { position: absolute; left: 50%; top: 50%; width: 21%; transform: translate(-50%, -47%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
+.hc-rib { position: absolute; left: -11%; width: 122%; bottom: 0; height: auto; display: block; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
+.hc-shine { display: none; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+/* на экране загрузки — блик пробегает по золоту, край светится */
+.hcrest.live .hc-disc { animation: hcGlow 3.2s ease-in-out infinite; }
+.hcrest.live .hc-shine { display: block; background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, .0) 42%, rgba(255, 246, 214, .55) 50%, rgba(255, 246, 214, 0) 58%, transparent 62%) no-repeat;
+  background-size: 260% 100%; mix-blend-mode: screen; animation: hcShine 4.2s ease-in-out infinite; }
+@keyframes hcShine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
+@keyframes hcGlow { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(255, 226, 150, .55), 0 0 18px 2px rgba(255, 205, 110, .35); } 50% { box-shadow: 0 0 0 2px rgba(255, 236, 180, .9), 0 0 38px 8px rgba(255, 210, 120, .6); } }
+@media (prefers-reduced-motion: reduce) { .hcrest.live .hc-disc, .hcrest.live .hc-shine, .hc-img.new { animation: none; } .hcrest.live .hc-shine { display: none; } }
 .title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--gold); letter-spacing: .01em; }
 .lead { color: var(--mut); margin: 4px 0 22px; font-size: 17px; }
 .center { text-align: center; }
@@ -256,8 +273,7 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .mg-orbit { position: absolute; inset: 0; animation: mgSpin 9s linear infinite; }
 .mg-orbit i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 3px var(--c);
   transform: rotate(var(--a)) translateY(calc(var(--rw) * -.57)); opacity: .85; }
-.mg-crest { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -52%); animation: mgFloat 3.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)) drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
-.mg-crest svg { display: block; width: 100%; height: auto; }
+.mg-crest { position: absolute; left: 50%; top: 50%; width: 64%; transform: translate(-50%, -46%); animation: mgFloat 3.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)) drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
 @keyframes mgFloat { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
 .magic.full .mg-crest { animation: mgFlash .6s ease-out; }
 @keyframes mgFlash { 0% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } 40% { filter: drop-shadow(0 0 40px rgba(255, 230, 160, 1)) brightness(1.25); } 100% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } }
@@ -1083,6 +1099,7 @@ async function deckSavedKey() {
   if (!k) return null;
   try { const raw = b64d(k); if (raw.length === 32 && (await deckCheck(raw))) return raw; } catch (e) { /* испорчен */ }
   store.del('dk');
+  crestForget();
   return null;
 }
 async function deckUnlock(a, b) {
@@ -1134,6 +1151,7 @@ async function deckLoad(onProgress) {
   const files = unpackDeck(await lockOpen(DECK.raw, bytes));
   pr(0.88);
   for (const [f, b] of Object.entries(files)) DECK.urls[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([b], { type: deckType() }));
+  if (!store.get('crest', '')) crestMake(DECK.urls.back, 'm').catch(() => {});
   // заранее раскодировать картинки — карты не мигают при первом показе
   const us = Object.values(DECK.urls);
   let n = 0;
@@ -1155,7 +1173,7 @@ const cardSrc = (c) => DECK.urls[c || 'back'] || '';
 // ---------- экран замка ----------
 function showLock(next) {
   const el = show('lock', `<div class="page lock"><div class="wrap">
-    <div class="crest">${crestSVG()}</div>
+    <div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
     <p class="lead">Колода зашифрована. Ответьте на два вопроса — один раз на этом устройстве.</p>
     <form class="panel" id="lkForm" autocomplete="off">
@@ -1201,16 +1219,115 @@ async function openDeck(next) {
   }
   next();
   await m.finish();
+  setTimeout(crestUpgrade, 1500);
 }
 
-// герб: четыре четверти цветами факультетов и золотые «HP» (тот же рисунок, что на значке)
-function crestSVG() {
-  return `<svg viewBox="0 0 120 140" aria-hidden="true"><defs><clipPath id="cr"><path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z"/></clipPath>
-  <linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd97"/><stop offset="1" stop-color="#b98a2e"/></linearGradient></defs>
-  <g clip-path="url(#cr)"><rect x="10" y="10" width="50" height="62" fill="#8e1b21"/><rect x="60" y="10" width="50" height="62" fill="#1c5a37"/><rect x="10" y="72" width="50" height="62" fill="#b8860b"/><rect x="60" y="72" width="50" height="62" fill="#1f2f66"/></g>
-  <path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z" fill="none" stroke="url(#au)" stroke-width="5"/>
-  <text x="60" y="86" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" fill="url(#au)" stroke="#2a1a05" stroke-width="1.2" paint-order="stroke">HP</text></svg>`;
+/* ===== js/43-crest.js ===== */
+// ===================== ГЕРБ: медальон с рубашки, щиток «HP» и лента с девизом =====================
+// Медальон (лев, змея, орёл, барсук) — с рубашки колоды. Рубашка зашифрована вместе с колодой, поэтому настоящий медальон
+// появляется только после того, как колода открыта на этом устройстве: его вырезаем из рубашки и храним здесь же (hpd:crest).
+// До этого (замок, первая заставка) — нарисованный медальон тех же очертаний: четыре эмали цветов факультетов и звезда.
+// crestHTML(live) — разметка; live — с бликом по золоту и свечением края (экран загрузки).
+
+const CREST_MOTTO = 'FORTUNA AUDACES IUVAT';
+// где медальон на рубашке: центр (x — доля ширины, y — доля высоты) и радиус (доля ширины)
+const CREST_CUT = { x: 0.4992, y: 0.4947, r: 0.3603 };
+let crestN = 0;
+
+function crestStar(cx, cy, R, r, n) {
+  let d = '';
+  for (let i = 0; i < n * 2; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / n, q = i % 2 ? r : R;
+    d += (i ? 'L' : 'M') + (cx + q * Math.cos(a)).toFixed(1) + ' ' + (cy + q * Math.sin(a)).toFixed(1);
+  }
+  return d + 'Z';
 }
+
+// нарисованный медальон (viewBox 200×200)
+function crestDrawn(id) {
+  let beads = '';
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * 2 * Math.PI;
+    beads += `<circle cx="${(100 + 88.5 * Math.cos(a)).toFixed(1)}" cy="${(100 + 88.5 * Math.sin(a)).toFixed(1)}" r="2.3"/>`;
+  }
+  const big = crestStar(100, 100, 17, 4.5, 4), small = crestStar(100, 100, 10, 3.5, 4);
+  return `<svg class="hc-svg" viewBox="0 0 200 200" aria-hidden="true"><defs>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bf"/><stop offset=".45" stop-color="#ddb257"/><stop offset="1" stop-color="#7d5513"/></linearGradient>
+    <linearGradient id="${id}h" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f7dc95"/><stop offset=".5" stop-color="#c99a3d"/><stop offset="1" stop-color="#6e4a10"/></linearGradient>
+    <radialGradient id="${id}e" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+    <clipPath id="${id}c"><circle cx="100" cy="100" r="76"/></clipPath></defs>
+    <circle cx="100" cy="100" r="99" fill="url(#${id}g)"/>
+    <circle cx="100" cy="100" r="94" fill="url(#${id}h)"/>
+    <circle cx="100" cy="100" r="82.5" fill="url(#${id}g)"/>
+    <g fill="#fbe7ad" stroke="#6e4a10" stroke-width=".6">${beads}</g>
+    <g clip-path="url(#${id}c)">
+      <rect x="24" y="24" width="76" height="76" fill="#8e1b21"/><rect x="100" y="24" width="76" height="76" fill="#1c5a37"/>
+      <rect x="24" y="100" width="76" height="76" fill="#1f2f66"/><rect x="100" y="100" width="76" height="76" fill="#b07f12"/>
+      <rect x="24" y="24" width="152" height="152" fill="url(#${id}e)"/>
+      <path d="M100 20V180M20 100H180" stroke="url(#${id}g)" stroke-width="4"/>
+    </g>
+    <circle cx="100" cy="100" r="76" fill="none" stroke="#5a3c0c" stroke-width="1.6"/>
+    <circle cx="100" cy="100" r="98.5" fill="none" stroke="#3a2606" stroke-width="1"/>
+    <path d="${big}" fill="url(#${id}g)" stroke="#5a3c0c" stroke-width=".8"/>
+    <path d="${small}" transform="rotate(45 100 100)" fill="url(#${id}g)" stroke="#5a3c0c" stroke-width=".6"/>
+  </svg>`;
+}
+
+// золотой щиток с «HP» поверх середины медальона
+function crestShield(id) {
+  return `<svg class="hc-hp" viewBox="0 0 60 70" aria-hidden="true"><defs>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2c6"/><stop offset=".5" stop-color="#e2b95e"/><stop offset="1" stop-color="#8a5f17"/></linearGradient></defs>
+    <path d="M4 4h52v26c0 19-12 30-26 36C16 60 4 49 4 30z" fill="url(#${id}s)" stroke="#3a2606" stroke-width="1.6"/>
+    <path d="M9 9h42v21c0 15-9.5 24-21 29C18.5 54 9 45 9 30z" fill="none" stroke="#7d5513" stroke-width="1"/>
+    <text x="30" y="40" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#4a0c12">HP</text></svg>`;
+}
+
+// лента с девизом (viewBox 240×64): посередине дуга, по краям — концы с вырезом, загнутые назад
+function crestRibbon(id) {
+  return `<svg class="hc-rib" viewBox="0 0 240 64" aria-hidden="true"><defs>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c2430"/><stop offset="1" stop-color="#55101a"/></linearGradient>
+    <linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1823"/><stop offset="1" stop-color="#3d0a11"/></linearGradient>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c99a3d"/><stop offset=".5" stop-color="#fff0bf"/><stop offset="1" stop-color="#c99a3d"/></linearGradient>
+    <path id="${id}p" d="M26 24Q120 50 214 24"/></defs>
+    <path d="M38 22L4 26l13 13-12 15 37-5z" fill="url(#${id}t)" stroke="#d6ae55" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M202 22l34 4-13 13 12 15-37-5z" fill="url(#${id}t)" stroke="#d6ae55" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M30 38l12 9V37zM210 38l-12 9V37z" fill="#2a060b"/>
+    <path d="M30 12Q120 37 210 12V39Q120 64 30 39z" fill="url(#${id}r)" stroke="url(#${id}b)" stroke-width="1.6" stroke-linejoin="round"/>
+    <text font-family="Georgia, 'Times New Roman', serif" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="url(#${id}b)"><textPath href="#${id}p" startOffset="50%" text-anchor="middle" dominant-baseline="middle">${CREST_MOTTO}</textPath></text>
+  </svg>`;
+}
+
+function crestHTML(live) {
+  const id = 'hc' + ++crestN, img = store.get('crest', '');
+  return `<div class="hcrest${live ? ' live' : ''}"><div class="hc-disc">${crestDrawn(id)}${img ? `<img class="hc-img" src="${img}" alt="">` : ''}<i class="hc-shine"></i>${crestShield(id)}</div>${crestRibbon(id)}</div>`;
+}
+
+// вырезать медальон из картинки рубашки и сохранить на устройстве; q — из какой колоды ('m' — стол, 'l' — крупная)
+async function crestMake(src, q) {
+  if (!src) return;
+  const im = new Image();
+  im.src = src;
+  await im.decode();
+  const w = im.naturalWidth || 400, h = im.naturalHeight || 580, r = CREST_CUT.r * w;
+  const side = Math.min(480, Math.round(2 * r));
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = side;
+  cv.getContext('2d').drawImage(im, CREST_CUT.x * w - r, CREST_CUT.y * h - r, 2 * r, 2 * r, 0, 0, side, side);
+  const url = cv.toDataURL('image/jpeg', 0.88);
+  store.set('crest', url);
+  store.set('crestq', q);
+  document.querySelectorAll('.hc-disc').forEach((d) => {
+    let x = d.querySelector('.hc-img');
+    if (!x) { x = document.createElement('img'); x.className = 'hc-img new'; x.alt = ''; d.insertBefore(x, d.querySelector('.hc-shine')); }
+    x.src = url;
+  });
+}
+// крупная рубашка даёт медальон чётче: один раз подгружаем её в фоне
+function crestUpgrade() {
+  if (store.get('crestq', '') === 'l' || !DECK.raw) return;
+  deckBig().then(() => crestMake(DECK.big.back, 'l')).catch(() => {});
+}
+function crestForget() { store.del('crest'); store.del('crestq'); }
 
 /* ===== js/44-magic.js ===== */
 // ===================== ЗАГРУЗКА: ночное небо, герб и золотое кольцо =====================
@@ -1259,7 +1376,7 @@ function magicHTML() {
         </svg>
         <div class="mg-tip" id="mgTip"><i></i></div>
         <div class="mg-orbit">${orbit}</div>
-        <div class="mg-crest">${crestSVG()}</div>
+        <div class="mg-crest">${crestHTML(true)}</div>
       </div>
       <div class="mg-txt"><h1 class="mg-title">Harry Potter</h1>
       <p class="mg-line" id="mgLine">${MAGIC_LINES[0]}</p>
@@ -2277,7 +2394,7 @@ function showMenu() {
   const solo = store.get('solo', null), net = store.get('net', null);
   const canSolo = gameOk(solo) && solo.phase !== 'over';
   const el = show('menu', `<div class="page menu"><div class="wrap">
-    <div class="crest">${crestSVG()}</div>
+    <div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
     <p class="lead center">Дурак подкидной, с переводом</p>
     <div class="mbtns">

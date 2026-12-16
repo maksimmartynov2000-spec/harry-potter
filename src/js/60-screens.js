@@ -8,7 +8,7 @@ function showMenu() {
   const solo = store.get('solo', null), net = store.get('net', null);
   const canSolo = gameOk(solo) && solo.phase !== 'over';
   const el = show('menu', `<div class="page menu"><div class="wrap">
-    <div class="crest">${crestSVG()}</div>
+    <div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
     <p class="lead center">Дурак подкидной, с переводом</p>
     <div class="mbtns">

@@ -23,6 +23,7 @@ async function deckSavedKey() {
   if (!k) return null;
   try { const raw = b64d(k); if (raw.length === 32 && (await deckCheck(raw))) return raw; } catch (e) { /* испорчен */ }
   store.del('dk');
+  crestForget();
   return null;
 }
 async function deckUnlock(a, b) {
@@ -74,6 +75,7 @@ async function deckLoad(onProgress) {
   const files = unpackDeck(await lockOpen(DECK.raw, bytes));
   pr(0.88);
   for (const [f, b] of Object.entries(files)) DECK.urls[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([b], { type: deckType() }));
+  if (!store.get('crest', '')) crestMake(DECK.urls.back, 'm').catch(() => {});
   // заранее раскодировать картинки — карты не мигают при первом показе
   const us = Object.values(DECK.urls);
   let n = 0;
@@ -95,7 +97,7 @@ const cardSrc = (c) => DECK.urls[c || 'back'] || '';
 // ---------- экран замка ----------
 function showLock(next) {
   const el = show('lock', `<div class="page lock"><div class="wrap">
-    <div class="crest">${crestSVG()}</div>
+    <div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
     <p class="lead">Колода зашифрована. Ответьте на два вопроса — один раз на этом устройстве.</p>
     <form class="panel" id="lkForm" autocomplete="off">
@@ -141,13 +143,5 @@ async function openDeck(next) {
   }
   next();
   await m.finish();
-}
-
-// герб: четыре четверти цветами факультетов и золотые «HP» (тот же рисунок, что на значке)
-function crestSVG() {
-  return `<svg viewBox="0 0 120 140" aria-hidden="true"><defs><clipPath id="cr"><path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z"/></clipPath>
-  <linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd97"/><stop offset="1" stop-color="#b98a2e"/></linearGradient></defs>
-  <g clip-path="url(#cr)"><rect x="10" y="10" width="50" height="62" fill="#8e1b21"/><rect x="60" y="10" width="50" height="62" fill="#1c5a37"/><rect x="10" y="72" width="50" height="62" fill="#b8860b"/><rect x="60" y="72" width="50" height="62" fill="#1f2f66"/></g>
-  <path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z" fill="none" stroke="url(#au)" stroke-width="5"/>
-  <text x="60" y="86" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" fill="url(#au)" stroke="#2a1a05" stroke-width="1.2" paint-order="stroke">HP</text></svg>`;
+  setTimeout(crestUpgrade, 1500);
 }
