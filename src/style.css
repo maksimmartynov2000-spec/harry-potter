@@ -108,10 +108,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .sheet h2 { margin: 0 0 12px; font-size: 22px; }
 .sheet .acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 .sheet .mbtns { margin-top: 14px; }
-.sheet.zoomsh { top: 0; bottom: 0; left: 0; transform: none; width: 100%; max-height: none; border-radius: 0; background: rgba(6, 9, 8, .94); color: #f2e8d2; display: grid; place-items: center; padding: calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px); }
-.vw { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
-.vw-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.vw-img { max-width: 100%; max-height: 100%; height: auto; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transition: transform .18s ease-out; -webkit-touch-callout: none; }
+.sheet.zoomsh { top: 0; bottom: 0; left: 0; transform: none; width: 100%; max-height: none; border-radius: 0; background: rgba(6, 9, 8, .94); color: #f2e8d2; padding: 0; overflow: hidden; }
+.vw { position: absolute; top: calc(var(--sat) + 12px); bottom: calc(var(--sab) + 10px); left: calc(var(--sal) + 12px); right: calc(var(--sar) + 12px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.vw-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+.vw-img { flex: none; max-width: none; max-height: none; will-change: transform; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transition: transform .18s ease-out; -webkit-touch-callout: none; }
+.vw-zoom { flex: none; display: flex; gap: 14px; justify-content: center; }
+.vw-zb { width: 52px; height: 44px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .12); color: #f2e8d2; font-size: 26px; line-height: 1; cursor: pointer; }
+.vw-zb:disabled { opacity: .35; cursor: default; }
+.vw.zoomed .vw-img { cursor: grab; }
+.vw.zoomed .vw-nav { display: none; }
 .vw-x { position: absolute; top: 0; right: 0; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #f2e8d2; font-size: 28px; line-height: 1; cursor: pointer; }
 .vw-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 64px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08); color: #f2e8d2; font-size: 34px; line-height: 1; cursor: pointer; }
 .vw-nav.prev { left: 0; } .vw-nav.next { right: 0; }
