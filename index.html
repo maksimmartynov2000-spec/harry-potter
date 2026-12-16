@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-16·96b7d5b1">
+<meta name="app-build" content="2026-12-16·8818e081">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -214,7 +214,55 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .endbox .btn.sec { background: transparent; color: #f1e7d0; border-color: rgba(255, 255, 255, .25); }
 .endbox .hint { color: #bfb29a; }
 .wait-note { position: absolute; z-index: 25; left: 50%; top: calc(max(var(--sat), 6px) + 56px); transform: translateX(-50%); background: rgba(150, 40, 40, .9); color: #fff; font-size: 14px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tbl .tag.say { animation: none; } }
+
+/* ===================== загрузка: ночное небо, герб, золотое кольцо ===================== */
+.magic { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #f3e6c4;
+  background: radial-gradient(120% 80% at 50% 38%, #1d2b52 0%, #111a35 42%, #070a16 100%); transition: opacity .6s ease, transform .6s ease; }
+.magic.bye { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.mg-sky, .mg-motes { position: absolute; inset: 0; pointer-events: none; }
+.mg-sky i { position: absolute; border-radius: 50%; background: #fff8e0; box-shadow: 0 0 6px rgba(255, 240, 200, .8); animation: mgTwinkle 3s ease-in-out infinite; }
+@keyframes mgTwinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+.mg-motes i { position: absolute; bottom: -12px; width: 4px; height: 4px; border-radius: 50%; background: #ffd77a; box-shadow: 0 0 10px 2px rgba(255, 200, 90, .7); animation: mgRise 6s linear infinite; opacity: 0; }
+@keyframes mgRise { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(var(--dx), -105vh) scale(1.1); opacity: 0; } }
+.mg-core { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px; text-align: center; }
+.mg-txt { display: flex; flex-direction: column; align-items: center; }
+.mg-ring { --rw: min(62vw, 46vh, 260px); position: relative; width: var(--rw); aspect-ratio: 1; flex: none; }
+.mg-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.mg-track { fill: none; stroke: rgba(230, 192, 106, .14); stroke-width: 5; }
+.mg-arc { fill: none; stroke: url(#mgAu); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 210, 120, .75)); }
+.mg-runes { fill: none; stroke: rgba(230, 192, 106, .28); stroke-width: 1.2; stroke-dasharray: 2 9; animation: mgSpin 40s linear infinite; transform-origin: 110px 110px; }
+@keyframes mgSpin { to { transform: rotate(360deg); } }
+/* искра на кончике кольца: поворачивается вместе с ним */
+.mg-tip { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; }
+.mg-tip i { position: absolute; left: calc(50% + 50% * 92 / 110); top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, #ffe3a0 45%, rgba(255, 190, 80, 0) 70%); box-shadow: 0 0 18px 6px rgba(255, 210, 120, .6); animation: mgFlick .35s ease-in-out infinite alternate; }
+@keyframes mgFlick { from { transform: scale(.8); } to { transform: scale(1.25); } }
+.mg-orbit { position: absolute; inset: 0; animation: mgSpin 9s linear infinite; }
+.mg-orbit i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 3px var(--c);
+  transform: rotate(var(--a)) translateY(calc(var(--rw) * -.57)); opacity: .85; }
+.mg-crest { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -52%); animation: mgFloat 3.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)) drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
+.mg-crest svg { display: block; width: 100%; height: auto; }
+@keyframes mgFloat { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
+.magic.full .mg-crest { animation: mgFlash .6s ease-out; }
+@keyframes mgFlash { 0% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } 40% { filter: drop-shadow(0 0 40px rgba(255, 230, 160, 1)) brightness(1.25); } 100% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } }
+.mg-title { margin: 26px 0 6px; font-family: var(--serif); font-size: clamp(32px, 8vw, 46px); letter-spacing: .02em;
+  background: linear-gradient(100deg, #a8781f 0%, #f6dd97 35%, #fffbe9 50%, #f6dd97 65%, #a8781f 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: mgShine 3s linear infinite; }
+@keyframes mgShine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.mg-line { margin: 4px 0 0; min-height: 1.4em; font-family: var(--serif); font-style: italic; font-size: 17px; color: #e9dcb8; transition: opacity .26s, transform .26s; }
+.mg-line.out { opacity: 0; transform: translateY(6px); }
+.mg-pct { margin: 10px 0 0; font-size: 13px; letter-spacing: .12em; color: rgba(233, 220, 184, .6); font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .mg-core { flex-direction: row; gap: 28px; text-align: left; align-items: center; }
+  .mg-ring { --rw: min(58vh, 230px); }
+  .mg-txt { align-items: flex-start; }
+  .mg-title { margin-top: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .mg-sky i, .mg-motes i, .mg-runes, .mg-orbit, .mg-crest, .mg-title, .mg-tip i { animation: none; }
+  .mg-motes { display: none; }
+}
 </style>
 </head>
 <body>
@@ -347,37 +395,18 @@ const b64e = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s +
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /* ===== js/10-engine.js ===== */
-// ===================== СТОЛ: партия «дурака» как в жизни =====================
-// Приложение не водит игроков за руку: кто угодно может взять карту из колоды, положить карту на стол, покрыть,
-// отправить стол в бито или забрать себе. Правила не запрещают действие, а только запоминают нарушение.
-// Нарушение можно поймать, пока не начался следующий круг: «Не по правилам!» на карте стола или «Жульничает!» на игроке.
-// Пойманный забирает всё со стола (стол пуст — берёт одну штрафную), а само нарушение отменяется (лишняя карта — в колоду,
-// сброшенная — обратно в руку). Ошибся с обвинением — сам берёт штрафную.
+// ===================== СТОЛ: партия «дурака» как в жизни, но честно =====================
+// Приложение не водит игроков за руку: раздают, добирают, кладут, кроют, отправляют стол в бито или забирают себе
+// сами игроки. Само — только перемешивание. Ход не по правилам просто не проходит: действие возвращает причину отказа.
 //
 // Правила: подкидной с переводом (переводить можно с первого круга, только выложив карту того же достоинства),
 // в первом отбое не больше 5 пар, дальше не больше 6 и не больше, чем карт у отбивающегося; подкидывают соседи
-// отбивающегося; первым ходит тот, у кого младший козырь.
+// отбивающегося; первым ходит тот, у кого младший козырь. Круг начинается, когда все добрали карты.
 //
 // Партия G — простой JSON: сохраняется целиком, по зерну тасуется одинаково.
 
-const GAME_V = 1;
+const GAME_V = 2;
 const HAND = 6;
-
-const VIO_TEXT = {
-  turn: 'ход не в свою очередь',
-  rank: 'подкинута карта не того достоинства',
-  limit: 'подкинуто больше, чем можно',
-  beat: 'карта не бьёт',
-  transfer: 'перевод не по правилам',
-  bito: 'в бито ушли непобитые карты',
-  dump: 'карта тайком сброшена в бито',
-  extra: 'лишняя карта из колоды',
-  order: 'карта из колоды без очереди',
-  mid: 'карта из колоды посреди круга',
-  under: 'не добраны карты из колоды',
-};
-// нарушения, которые видны прямо на столе
-const VIO_TABLE = new Set(['turn', 'rank', 'limit', 'beat', 'transfer']);
 
 function newGame(opt) {
   const size = opt.size === 52 ? 52 : 36;
@@ -386,7 +415,7 @@ function newGame(opt) {
     players: opt.players.map((p) => ({ name: p.name, bot: p.bot || 0, hand: [], place: 0, say: '' })),
     deck: [], disc: [], table: [],
     att: null, def: null, started: false, open: false, rid: 0, bitos: 0,
-    owe: {}, order: [], vio: [], vn: 0, ev: [], evn: 0,
+    order: [], ev: [], evn: 0,
     phase: 'play', fool: null, places: 0, at: 0,
   };
   G.rs = G.seed;
@@ -434,16 +463,6 @@ function ev(G, e) {
   G.ev.push(e);
   if (G.ev.length > 40) G.ev.shift();
 }
-function addVio(G, pid, k, extra) {
-  const v = Object.assign({ id: ++G.vn, p: pid, k, rd: G.rid, caught: 0 }, extra || {});
-  G.vio.push(v);
-  if (G.vio.length > 60) G.vio = G.vio.filter((x) => x.rd >= G.rid - 1);
-  return v;
-}
-// поймать можно, пока не начался следующий круг
-const catchable = (G, v) => !v.caught && !v.off && (v.rd === G.rid || (v.rd === G.rid - 1 && !G.open));
-const openVio = (G, pid) => G.vio.filter((v) => v.p === pid && catchable(G, v));
-
 // сколько карт ещё должен добрать игрок перед кругом (по очереди добора, сколько хватит колоды)
 function owedNow(G) {
   const owe = {};
@@ -460,8 +479,8 @@ function owedNow(G) {
 const drawDone = (G) => Object.keys(owedNow(G)).length === 0;
 
 // ---------- действия ----------
-// a: {t:'draw'} | {t:'play', c} | {t:'cover', c, on} | {t:'back', c} | {t:'bito'} | {t:'take'} | {t:'dump', c}
-//    | {t:'acc', w} (на игрока) | {t:'acc', c} (на карту стола) | {t:'say', s}
+// a: {t:'draw'} | {t:'play', c} | {t:'cover', c, on} | {t:'back', c} | {t:'bito'} | {t:'take'} | {t:'say', s}
+// Ответ: {ok: true} или {ok: false, why: 'почему нельзя'}.
 function act(G, pid, a) {
   if (!G || G.phase !== 'play') return { ok: false, why: 'Партия закончена' };
   const P = G.players[pid];
@@ -474,81 +493,69 @@ function act(G, pid, a) {
     case 'back': return doBack(G, pid, a.c);
     case 'bito': return doBito(G, pid);
     case 'take': return doTake(G, pid);
-    case 'dump': return doDump(G, pid, a.c);
-    case 'acc': return doAccuse(G, pid, a);
-    case 'say': P.say = a.s === 'take' ? 'take' : ''; ev(G, { k: 'say', p: pid, s: P.say }); return { ok: true };
+    case 'say': return doSay(G, pid, a.s);
     default: return { ok: false, why: 'Неизвестное действие' };
   }
 }
 
 function doDraw(G, pid) {
   if (!G.deck.length) return { ok: false, why: 'Колода пуста' };
+  if (G.table.length) return { ok: false, why: 'Добирают после круга' };
   const hand = handOf(G, pid);
-  let k = null;
-  if (G.open && G.table.length) {
-    if (G.owe[pid] > 0) G.owe[pid]--; else k = 'mid';
-  } else if (hand.length >= HAND) k = 'extra';
-  else {
-    // очередь добора: кто раньше по очереди и ещё не добрал — тому и карты
-    let need = 0;
-    for (const q of G.order) { if (q === pid) break; need += Math.max(0, HAND - G.players[q].hand.length); }
-    if (G.deck.length <= need) k = 'order';
-  }
+  if (hand.length >= HAND) return { ok: false, why: 'У вас уже ' + HAND + ' ' + plural(HAND, 'карта', 'карты', 'карт') };
+  // колоды хватает не всем — карты достаются по очереди добора
+  if (!(owedNow(G)[pid] > 0)) return { ok: false, why: 'Сначала добирают те, кто ходил' };
   const c = G.deck.pop();
   hand.push(c);
-  if (k) addVio(G, pid, k, { c });
   ev(G, { k: 'draw', p: pid, from: 'deck', to: 'h', cs: [c], hid: 1 });
   // колода кончилась: кто остался без карт — вышел, роли переходят к оставшимся
   if (!G.deck.length) checkEnd(G);
   return { ok: true, c };
 }
 
-// начать круг: первая карта на пустой стол
-function startRound(G, pid) {
-  if (!G.started) {
-    const low = lowestTrumpHolder(G);
-    G.started = true;
-    if (low != null && low !== pid) return 'turn';
-  } else if (pid !== G.att) return 'turn';
-  return null;
+// кто начинает круг: в первом круге — у кого младший козырь (если козырей ни у кого нет — кто угодно)
+function leaderOf(G) {
+  if (G.started) return G.att;
+  return lowestTrumpHolder(G);
 }
 
 function doPlay(G, pid, c) {
   const hand = handOf(G, pid);
   const i = hand.indexOf(c);
   if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
-  const ks = [];
   let tr = null, st = null;
   if (!G.table.length) {
+    if (!drawDone(G)) return { ok: false, why: 'Сначала все добирают карты' };
+    const lead = leaderOf(G);
+    if (lead != null && lead !== pid) return { ok: false, why: G.started ? 'Сейчас ходит ' + G.players[lead].name : 'Первым ходит ' + G.players[lead].name + ': у него младший козырь' };
     // новый круг (запоминаем, как было: передумал и забрал карту — всё вернётся)
-    st = { att: G.att, def: G.def, started: G.started, owe: G.owe };
-    const owe = owedNow(G);
-    const k = startRound(G, pid);
-    if (k) ks.push(k);
+    st = { att: G.att, def: G.def, started: G.started };
+    G.started = true;
     G.att = pid; G.def = nextIn(G, pid);
     G.open = true;
-    G.owe = owe;
   } else if (pid === G.def) {
     // перевод: та же карта, ничего ещё не покрыто, хватает места и карт у следующего
     const r = rankOf(c);
     const nd = nextIn(G, pid);
-    const ok = G.table.every((p) => !p.d && rankOf(p.a) === r) && G.table.length + 1 <= tableLimit(G) && handOf(G, nd).length >= G.table.length + 1 && nd !== pid;
-    if (!ok) ks.push('transfer');
+    if (G.players[pid].say === 'take') return { ok: false, why: 'Вы уже сказали «Беру»' };
+    if (G.table.some((p) => p.d)) return { ok: false, why: 'Переводить можно, пока ничего не покрыто' };
+    if (!G.table.every((p) => rankOf(p.a) === r)) return { ok: false, why: 'Перевести можно только картой того же достоинства' };
+    if (nd === pid) return { ok: false, why: 'Переводить некому' };
+    if (G.table.length + 1 > tableLimit(G)) return { ok: false, why: 'На столе уже ' + tableLimit(G) + ' ' + plural(tableLimit(G), 'карта', 'карты', 'карт') };
+    if (handOf(G, nd).length < G.table.length + 1) return { ok: false, why: 'У ' + G.players[nd].name + ' не хватит карт отбиться' };
     tr = { att: G.att, def: G.def };
     G.att = pid; G.def = nd;
   } else {
-    if (!attackers(G).includes(pid)) ks.push('turn');
-    if (!tableRanks(G).has(rankOf(c))) ks.push('rank');
-    if (G.table.length + 1 > tableLimit(G) || uncovered(G).length + 1 > handOf(G, G.def).length) ks.push('limit');
+    if (!attackers(G).includes(pid)) return { ok: false, why: 'Подкидывают только соседи отбивающегося' };
+    if (!tableRanks(G).has(rankOf(c))) return { ok: false, why: 'Подкинуть можно только достоинство, которое уже есть на столе' };
+    if (G.table.length + 1 > tableLimit(G)) return { ok: false, why: G.bitos === 0 ? 'В первом отбое — не больше 5 карт' : 'Больше 6 карт подкинуть нельзя' };
+    if (uncovered(G).length + 1 > handOf(G, G.def).length) return { ok: false, why: 'У ' + G.players[G.def].name + ' больше нет карт' };
   }
-  if (G.owe[pid] > 0) ks.push('under');
   hand.splice(i, 1);
   const pair = { a: c, ap: pid, d: null, dp: null };
   if (tr) pair.tr = tr;
   if (st) pair.st = st;
   G.table.push(pair);
-  for (const k of ks) addVio(G, pid, k, { c, under: k === 'under' ? G.owe[pid] : undefined });
-  if (ks.includes('under')) G.owe[pid] = 0; // одно нарушение на круг
   ev(G, { k: tr ? 'transfer' : 'play', p: pid, from: 'h', to: 'table', cs: [c] });
   return { ok: true };
 }
@@ -560,15 +567,23 @@ function doCover(G, pid, c, on) {
   const pair = G.table.find((p) => p.a === on);
   if (!pair) return { ok: false, why: 'Этой карты уже нет на столе' };
   if (pair.d) return { ok: false, why: 'Карта уже покрыта' };
-  const ks = [];
-  if (pid !== G.def) ks.push('turn');
-  if (!beats(c, on, G.ts)) ks.push('beat');
-  if (G.owe[pid] > 0) { ks.push('under'); }
+  if (pid !== G.def) return { ok: false, why: 'Кроет тот, кто отбивается' };
+  if (G.players[pid].say === 'take') return { ok: false, why: 'Вы уже сказали «Беру»' };
+  if (!beats(c, on, G.ts)) return { ok: false, why: suitOf(c) === suitOf(on) ? 'Нужна карта старше' : 'Бить можно старшей картой той же масти или козырем' };
   hand.splice(i, 1);
   pair.d = c; pair.dp = pid;
-  for (const k of ks) addVio(G, pid, k, { c });
-  if (ks.includes('under')) G.owe[pid] = 0;
   ev(G, { k: 'cover', p: pid, from: 'h', to: 'table', cs: [c], on });
+  return { ok: true };
+}
+
+function doSay(G, pid, s) {
+  const P = G.players[pid];
+  if (s === 'take') {
+    if (pid !== G.def || !G.table.length) return { ok: false, why: 'Сказать «Беру» может только отбивающийся' };
+    if (!uncovered(G).length) return { ok: false, why: 'Всё покрыто' };
+  }
+  P.say = s === 'take' ? 'take' : '';
+  ev(G, { k: 'say', p: pid, s: P.say });
   return { ok: true };
 }
 
@@ -588,12 +603,10 @@ function doBack(G, pid, c) {
     if (!G.table.length) {
       // круг не начался: роли и очередь — как были
       G.open = false;
-      if (pair.st) { G.att = pair.st.att; G.def = pair.st.def; G.started = pair.st.started; G.owe = pair.st.owe; }
+      if (pair.st) { G.att = pair.st.att; G.def = pair.st.def; G.started = pair.st.started; }
     }
   }
   handOf(G, pid).push(c);
-  // нарушения, связанные с этой картой, отменяются
-  for (const v of G.vio) if (v.c === c && v.rd === G.rid && !v.caught) v.off = 1;
   ev(G, { k: 'back', p: pid, from: 'table', to: 'h', cs: [c] });
   return { ok: true };
 }
@@ -615,108 +628,33 @@ function endRound(G, kind, who) {
   G.def = nextIn(G, G.att);
   G.rid++;
   G.open = false;
-  G.owe = {};
   checkEnd(G);
 }
 
 function doBito(G, pid) {
   if (!G.table.length) return { ok: false, why: 'Стол пуст' };
+  if (uncovered(G).length) return { ok: false, why: 'Не всё покрыто' };
+  // бито объявляет тот, кто ходил (или сосед, который подкидывает); отбивающийся — только когда больше подкинуть нельзя
+  const full = G.table.length >= tableLimit(G) || !handOf(G, G.def).length;
+  if (pid === G.def ? !full : !attackers(G).includes(pid)) return { ok: false, why: 'Бито объявляет тот, кто ходил' };
   const cs = tableCards(G);
-  const open = uncovered(G).length > 0;
   G.disc.push(...cs);
   G.table = [];
   ev(G, { k: 'bito', p: pid, from: 'table', to: 'disc', cs });
   endRound(G, 'bito', pid);
-  if (open) addVio(G, pid, 'bito', { cs, rd: G.rid - 1 });
   return { ok: true };
 }
 
 function doTake(G, pid) {
   if (!G.table.length) return { ok: false, why: 'Стол пуст' };
+  if (pid !== G.def) return { ok: false, why: 'Забирает тот, кто отбивается' };
+  if (!uncovered(G).length) return { ok: false, why: 'Всё покрыто — это бито' };
   const cs = tableCards(G);
-  const wrong = pid !== G.def;
   handOf(G, pid).push(...cs);
   G.table = [];
   ev(G, { k: 'take', p: pid, from: 'table', to: 'h', cs });
   endRound(G, 'take', pid);
-  if (wrong) addVio(G, pid, 'turn', { rd: G.rid - 1 });
   return { ok: true };
-}
-
-function doDump(G, pid, c) {
-  const hand = handOf(G, pid);
-  const i = hand.indexOf(c);
-  if (i < 0) return { ok: false, why: 'Этой карты нет на руке' };
-  hand.splice(i, 1);
-  G.disc.push(c);
-  addVio(G, pid, 'dump', { c });
-  ev(G, { k: 'dump', p: pid, from: 'h', to: 'disc', cs: [c], hid: 1 });
-  checkEnd(G);
-  return { ok: true };
-}
-
-// штрафная карта: из колоды, а если она пуста — из бито
-function penalty(G, pid) {
-  if (G.deck.length) { const c = G.deck.pop(); handOf(G, pid).push(c); ev(G, { k: 'pen', p: pid, from: 'deck', to: 'h', cs: [c], hid: 1 }); return c; }
-  if (G.disc.length) { const c = G.disc.pop(); handOf(G, pid).push(c); ev(G, { k: 'pen', p: pid, from: 'disc', to: 'h', cs: [c], hid: 1 }); return c; }
-  return null;
-}
-
-function doAccuse(G, pid, a) {
-  let who, found;
-  if (a.c != null) {
-    const pair = G.table.find((p) => p.a === a.c || p.d === a.c);
-    if (!pair) return { ok: false, why: 'Этой карты уже нет на столе' };
-    who = pair.d === a.c ? pair.dp : pair.ap;
-    if (who === pid) return { ok: false, why: 'Это ваша карта' };
-    found = G.vio.filter((v) => v.c === a.c && v.p === who && VIO_TABLE.has(v.k) && catchable(G, v));
-  } else {
-    who = +a.w;
-    if (!(who >= 0 && who < G.players.length) || who === pid) return { ok: false, why: 'Нельзя' };
-    found = openVio(G, who);
-  }
-  if (!found.length) {
-    const c = penalty(G, pid);
-    ev(G, { k: 'acc', p: pid, w: who, ok: 0, pen: c ? 1 : 0, on: a.c || null });
-    return { ok: true, caught: false };
-  }
-  catchVio(G, pid, who);
-  return { ok: true, caught: true };
-}
-
-// поймали: все открытые нарушения игрока отменяются, он забирает стол (или берёт штрафную)
-function catchVio(G, by, who) {
-  const list = openVio(G, who);
-  const hand = handOf(G, who);
-  let got = false;
-  for (const v of list) {
-    v.caught = 1;
-    if (v.k === 'dump' && G.disc.includes(v.c)) {
-      G.disc.splice(G.disc.lastIndexOf(v.c), 1); hand.push(v.c);
-      ev(G, { k: 'ret', p: who, from: 'disc', to: 'h', cs: [v.c] });
-    } else if ((v.k === 'extra' || v.k === 'order' || v.k === 'mid') && hand.includes(v.c)) {
-      // карта возвращается в колоду (вглубь, не под козырь), чтобы штрафной не оказалась она же
-      hand.splice(hand.indexOf(v.c), 1);
-      G.deck.splice(1 + Math.floor(rngNext(G) * G.deck.length), 0, v.c);
-      ev(G, { k: 'ret', p: who, from: 'h', to: 'deck', cs: [v.c] });
-    } else if (v.k === 'bito') {
-      const back = v.cs.filter((c) => G.disc.includes(c));
-      for (const c of back) G.disc.splice(G.disc.lastIndexOf(c), 1);
-      if (back.length) { hand.push(...back); got = true; ev(G, { k: 'ret', p: who, from: 'disc', to: 'h', cs: back }); }
-    }
-  }
-  ev(G, { k: 'acc', p: by, w: who, ok: 1, ks: [...new Set(list.map((v) => v.k))] });
-  if (G.table.length) {
-    const cs = tableCards(G);
-    hand.push(...cs);
-    G.table = [];
-    ev(G, { k: 'take', p: who, from: 'table', to: 'h', cs, pen: 1 });
-    endRound(G, 'take', who);
-  } else {
-    // карты из бито вернулись на руку — это и есть «забрал стол»; иначе — штрафная
-    if (!got) penalty(G, who);
-    checkEnd(G);
-  }
 }
 
 // конец партии: колода и стол пусты, карты остались не больше чем у одного
@@ -752,7 +690,7 @@ function viewFor(G, me) {
     table: G.table.map((p) => ({ a: p.a, ap: p.ap, d: p.d, dp: p.dp })),
     att: G.att, def: G.def, started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
     phase: G.phase, fool: G.fool, deal: !G.started,
-    first: G.started ? null : lowestTrumpHolder(G), dealt: !G.started && drawDone(G),
+    first: G.started ? null : lowestTrumpHolder(G), dealt: !G.started && drawDone(G), owe: owedNow(G),
     ev: G.ev.map(pub), evn: G.evn,
   };
 }
@@ -760,21 +698,21 @@ function viewFor(G, me) {
 /* ===== js/20-bots.js ===== */
 // ===================== БОТЫ =====================
 // Бот играет тем же действием act(), что и человек, по одному действию за раз: пульт партии зовёт botStep и выдерживает паузу.
-// Пять уровней. slip — доля «промахов»: случайная карта вместо разумной. Чем выше уровень — тем экономнее бьёт и подкидывает, тем лучше помнит вышедшие и взятые карты,
-// тем чаще ловит чужое жульничество и тем хитрее жульничает сам (бьёт «похожей» картой той же масти, сбрасывает мелочь в бито).
-// Знания бота: только то, что видно за столом (карты, взятые со стола, и ушедшие в бито), и замеченные нарушения.
+// Пять уровней. slip — доля «промахов»: случайная карта вместо разумной. Чем выше уровень — тем экономнее бьёт и подкидывает,
+// тем лучше помнит вышедшие и взятые карты; с «Старосты» в конце партии вдвоём считает точно.
+// Знания бота: только то, что видно за столом (карты, взятые со стола, и ушедшие в бито).
 
 const BOT_LVL = [null,
-  { name: 'Первокурсник', smart: 0, slip: 0.6, cheat: 0.03, see: 0.2, hide: 0.07, think: 1.15 },
-  { name: 'Ученик', smart: 1, slip: 0.35, cheat: 0.05, see: 0.35, hide: 0.14, think: 1.05 },
-  { name: 'Староста', smart: 2, slip: 0.18, cheat: 0.07, see: 0.5, hide: 0.22, think: 1 },
-  { name: 'Профессор', smart: 3, slip: 0.07, cheat: 0.09, see: 0.65, hide: 0.3, think: 0.95 },
-  { name: 'Директор', smart: 4, slip: 0, cheat: 0.11, see: 0.8, hide: 0.42, think: 0.9 },
+  { name: 'Первокурсник', smart: 0, slip: 0.6, think: 1.15 },
+  { name: 'Ученик', smart: 1, slip: 0.35, think: 1.05 },
+  { name: 'Староста', smart: 2, slip: 0.18, think: 1 },
+  { name: 'Профессор', smart: 3, slip: 0.07, think: 0.95 },
+  { name: 'Директор', smart: 4, slip: 0, think: 0.9 },
 ];
 const BOT_NAMES = ['Лев', 'Змей', 'Ворон', 'Барсук', 'Феникс', 'Филин', 'Грифон', 'Единорог'];
 
 const cardVal = (c, ts) => rankOf(c) + (suitOf(c) === ts ? 13 : 0);
-const newBotMem = () => ({ evn: 0, known: {}, gone: [], judged: [], acc: [], sayAt: 0, cheatRid: -1, next: 0 });
+const newBotMem = () => ({ evn: 0, known: {}, gone: [], sayAt: 0, next: 0 });
 
 function botLearn(G, pid, B) {
   for (const e of G.ev) {
@@ -872,7 +810,7 @@ function botEnd(G, pid, B) {
   if (live.length !== 2 || !live.includes(pid) || !live.includes(G.att) || !live.includes(G.def)) return null;
   const opp = live[0] === pid ? live[1] : live[0];
   const guess = botGuessHand(G, pid, B, opp);
-  if (guess.length !== handOf(G, opp).length) return null; // кто-то сжульничал — карты не сходятся
+  if (guess.length !== handOf(G, opp).length) return null;
   const ts = G.ts, lim = Math.min(tableLimit(G), 6);
   const meAtt = G.att === pid;
   const A = meAtt ? handOf(G, pid).slice() : guess, D = meAtt ? guess : handOf(G, pid).slice();
@@ -927,23 +865,6 @@ function botStep(G, pid, B, now, rnd) {
   const P = G.players[pid], L = BOT_LVL[P.bot] || BOT_LVL[3], ts = G.ts;
   botLearn(G, pid, B);
 
-  // ---- ловим чужое жульничество ----
-  for (const v of G.vio) {
-    if (v.p === pid || B.judged.includes(v.id) || !catchable(G, v)) continue;
-    B.judged.push(v.id);
-    if (B.judged.length > 200) B.judged.shift();
-    const onTable = VIO_TABLE.has(v.k) || v.k === 'bito';
-    if (rnd() < (onTable ? L.see : L.hide)) B.acc.push({ at: now + (700 + rnd() * 1900) * (1.25 - L.smart * 0.1), id: v.id, w: v.p, c: VIO_TABLE.has(v.k) ? v.c : null });
-  }
-  if (B.acc.length && now >= B.acc[0].at) {
-    const a = B.acc.shift();
-    const v = G.vio.find((x) => x.id === a.id);
-    if (v && catchable(G, v)) {
-      if (a.c && G.table.some((p) => p.a === a.c || p.d === a.c)) return { t: 'acc', c: a.c };
-      return { t: 'acc', w: a.w };
-    }
-  }
-
   const hand = handOf(G, pid);
   const owe = owedNow(G);
 
@@ -961,23 +882,17 @@ function botStep(G, pid, B, now, rnd) {
   // ---- стол пуст: добор и начало круга ----
   if (!G.table.length) {
     if (owe[pid] > 0) return { t: 'draw' };
-    // жульничество: лишняя карта, пока колода толстая
-    if (hand.length >= HAND && G.deck.length > 8 && B.cheatRid !== G.rid && G.started && rnd() < L.cheat * 0.25) { B.cheatRid = G.rid; return { t: 'draw' }; }
-    if (!hand.length) return null;
-    let leader = G.att;
-    if (!G.started) { if (!drawDone(G)) return null; leader = lowestTrumpHolder(G); if (leader == null) leader = 0; }
-    if (leader !== pid) return null;
-    if (!drawDone(G) && now - G.at < 9000) return null;
+    if (!hand.length || !drawDone(G)) return null;
+    const leader = leaderOf(G);
+    if (leader != null && leader !== pid) return null;
+    if (leader == null && pid !== G.players.findIndex((p) => p.hand.length)) return null;
     return { t: 'play', c: botLead(G, pid, B, L, rnd) };
   }
-
-  // посреди круга можно добрать то, что недобрал до его начала
-  if (G.open && G.owe[pid] > 0 && G.deck.length) return { t: 'draw' };
 
   const unc = uncovered(G);
   // ---- отбиваюсь ----
   if (G.def === pid) {
-    if (!unc.length) return now - G.at > 6000 ? { t: 'bito' } : null;
+    if (!unc.length) return now - G.at > 1200 && (G.table.length >= tableLimit(G) || !hand.length) ? { t: 'bito' } : null;
     // сказал «беру» — ждёт, пока подкинут (людям — дольше)
     if (P.say === 'take') return now - Math.max(B.sayAt, G.at) > (attackers(G).some((q) => !G.players[q].bot) ? 4500 : 2300) ? { t: 'take' } : null;
     if (!hand.length) { B.sayAt = now; return { t: 'say', s: 'take' }; }
@@ -999,15 +914,7 @@ function botStep(G, pid, B, now, rnd) {
       if (rnd() < L.slip) { const all = hand.filter((c) => beats(c, pair.a, ts)); b = all[Math.floor(rnd() * all.length)]; }
       return { t: 'cover', on: pair.a, c: b };
     }
-    // нечем бить: жульничество или «беру»
-    if (B.cheatRid !== G.rid && rnd() < L.cheat * 2.5) {
-      B.cheatRid = G.rid;
-      if (L.smart >= 2 && unc.length === G.table.length && unc.length <= 2 && rnd() < 0.25) return { t: 'bito' };
-      // хитрые — той же мастью и чуть младше (похоже на правду), простые — любой мелочью
-      const same = hand.filter((c) => suitOf(c) === suitOf(pair.a)).sort((x, y) => rankOf(y) - rankOf(x));
-      const fake = L.smart >= 2 && same.length ? same[0] : hand.slice().sort((x, y) => cardVal(x, ts) - cardVal(y, ts))[0];
-      return { t: 'cover', on: pair.a, c: fake };
-    }
+    // нечем бить — «беру»
     B.sayAt = now;
     return { t: 'say', s: 'take' };
   }
@@ -1025,20 +932,11 @@ function botStep(G, pid, B, now, rnd) {
         .sort((x, y) => cardVal(x, ts) - cardVal(y, ts));
       const go = L.smart === 0 ? rnd() < 0.5 : true;
       if (cand.length && go && (unc.length === 0 || taking || rankOf(cand[0]) === rankOf(G.table[0].a))) return { t: 'play', c: cand[0] };
-      // жульничество: подкинуть мелочь не того достоинства, пока отбивающийся занят
-      if (!taking && unc.length && B.cheatRid !== G.rid && rnd() < L.cheat * 0.35) {
-        const junk = hand.filter((c) => !ranks.has(rankOf(c)) && suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
-        if (junk) { B.cheatRid = G.rid; return { t: 'play', c: junk }; }
-      }
     }
     // всё покрыто, подкидывать нечего — бито (начавший круг)
     if (!unc.length && pid === G.att) {
       const humans = attackers(G).some((q) => !G.players[q].bot);
       if (now - G.at > (humans ? 2800 : 1500)) {
-        if (L.smart >= 2 && B.cheatRid !== G.rid && G.deck.length > 4 && rnd() < L.cheat * 0.8) {
-          const low = hand.filter((c) => suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
-          if (low) { B.cheatRid = G.rid; return { t: 'dump', c: low }; }
-        }
         return { t: 'bito' };
       }
     }
@@ -1052,7 +950,6 @@ function botDelay(a, P, rnd) {
   const L = BOT_LVL[P.bot] || BOT_LVL[3];
   if (!a) return 260;
   if (a.t === 'draw') return 260 + rnd() * 180;
-  if (a.t === 'acc') return 400;
   if (a.t === 'say') return 300;
   return (650 + rnd() * 650) * L.think;
 }
@@ -1214,12 +1111,18 @@ async function fetchBytes(url, onProgress) {
 }
 const deckType = () => (DECK.meta && DECK.meta.ext === 'svg' ? 'image/svg+xml' : 'image/jpeg');
 
+// onProgress(доля 0…1): скачивание — до 0,8, расшифровка — 0,88, раскладка картинок — до 1
 async function deckLoad(onProgress) {
   if (DECK.ready) return true;
-  const files = unpackDeck(await lockOpen(DECK.raw, await fetchBytes(DECK_DIR + 'm.bin', onProgress)));
+  const pr = onProgress || (() => {});
+  const bytes = await fetchBytes(DECK_DIR + 'm.bin', (p) => pr(p * 0.8));
+  const files = unpackDeck(await lockOpen(DECK.raw, bytes));
+  pr(0.88);
   for (const [f, b] of Object.entries(files)) DECK.urls[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([b], { type: deckType() }));
   // заранее раскодировать картинки — карты не мигают при первом показе
-  await Promise.all(Object.values(DECK.urls).map((u) => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : null; }));
+  const us = Object.values(DECK.urls);
+  let n = 0;
+  await Promise.all(us.map((u) => { const im = new Image(); im.src = u; return (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => pr(0.88 + 0.12 * (++n / us.length))); }));
   DECK.ready = true;
   return true;
 }
@@ -1270,18 +1173,19 @@ function showLock(next) {
   void el;
 }
 
-// загрузка колоды с полосой
+// загрузка колоды — под экраном загрузки (44-magic.js); меню рисуется под ним и открывается, когда он гаснет
 async function openDeck(next) {
-  show('lock', `<div class="page lock"><div class="wrap"><div class="crest">${crestSVG()}</div><h1 class="title">Harry Potter</h1>
-    <div class="loadbar"><i id="ldBar"></i></div><p class="hint center">Раскладываю колоду…</p></div></div>`);
+  const m = magicStart();
   try {
-    await deckLoad((p) => { const b = $('#ldBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+    await deckLoad((p) => m.set(p));
   } catch (e) {
+    m.drop();
     show('lock', `<div class="page lock"><div class="wrap"><h1 class="title">Harry Potter</h1><p class="lead">Колода не загрузилась. Проверьте интернет и откройте приложение ещё раз.</p><div class="mbtns"><button class="btn" id="ldRe">Ещё раз</button></div></div></div>`);
     $('#ldRe').onclick = () => openDeck(next);
     return;
   }
   next();
+  await m.finish();
 }
 
 // герб: четыре четверти цветами факультетов и золотые «HP» (тот же рисунок, что на значке)
@@ -1291,6 +1195,107 @@ function crestSVG() {
   <g clip-path="url(#cr)"><rect x="10" y="10" width="50" height="62" fill="#8e1b21"/><rect x="60" y="10" width="50" height="62" fill="#1c5a37"/><rect x="10" y="72" width="50" height="62" fill="#b8860b"/><rect x="60" y="72" width="50" height="62" fill="#1f2f66"/></g>
   <path d="M10 10h100v52c0 36-24 58-50 70C34 120 10 98 10 62z" fill="none" stroke="url(#au)" stroke-width="5"/>
   <text x="60" y="86" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" fill="url(#au)" stroke="#2a1a05" stroke-width="1.2" paint-order="stroke">HP</text></svg>`;
+}
+
+/* ===== js/44-magic.js ===== */
+// ===================== ЗАГРУЗКА: ночное небо, герб и золотое кольцо =====================
+// Показывается при каждом запуске. Пока колода расшифровывается и раскладывается, кольцо вокруг герба наполняется золотом,
+// на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс, чтобы успеть рассмотреть.
+// magicStart(min) → { set(доля 0…1), finish() → Promise, когда экран погас }.
+
+const MAGIC_MIN = 3600;
+const MAGIC_LINES = [
+  'Зажигаем свечи в Большом зале…',
+  'Совы несут колоду…',
+  'Распределяющая шляпа раздаёт масти…',
+  'Перемешиваем карты…',
+  'Накрываем стол зелёным сукном…',
+];
+const MAGIC_R = 92, MAGIC_LEN = 2 * Math.PI * MAGIC_R;
+
+function magicHTML() {
+  const rnd = Math.random;
+  let stars = '';
+  for (let i = 0; i < 70; i++) {
+    const s = (0.8 + rnd() * 1.8).toFixed(1);
+    stars += `<i style="left:${(rnd() * 100).toFixed(1)}%;top:${(rnd() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-delay:${(-rnd() * 4).toFixed(2)}s;animation-duration:${(2.4 + rnd() * 3).toFixed(1)}s"></i>`;
+  }
+  let motes = '';
+  for (let i = 0; i < 16; i++) {
+    motes += `<i style="left:${(8 + rnd() * 84).toFixed(1)}%;animation-delay:${(-rnd() * 6).toFixed(2)}s;animation-duration:${(4.5 + rnd() * 3.5).toFixed(1)}s;--dx:${Math.round(rnd() * 60 - 30)}px"></i>`;
+  }
+  // четыре огонька цветов факультетов кружат вокруг кольца
+  const orbit = ['#e0484f', '#3fae6a', '#e8b93a', '#5a7fe0'].map((c, i) => `<i style="--c:${c};--a:${i * 90}deg"></i>`).join('');
+  return `<div class="magic" id="magic" role="progressbar" aria-label="Загрузка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="mg-sky">${stars}</div><div class="mg-motes">${motes}</div>
+    <div class="mg-core">
+      <div class="mg-ring">
+        <svg viewBox="0 0 220 220" aria-hidden="true"><defs>
+          <linearGradient id="mgAu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#e6c06a"/><stop offset="1" stop-color="#a8781f"/></linearGradient></defs>
+          <circle cx="110" cy="110" r="${MAGIC_R}" class="mg-track"/>
+          <circle cx="110" cy="110" r="${MAGIC_R}" class="mg-arc" id="mgArc" stroke-dasharray="${MAGIC_LEN.toFixed(1)}" stroke-dashoffset="${MAGIC_LEN.toFixed(1)}"/>
+          <circle cx="110" cy="110" r="${MAGIC_R + 12}" class="mg-runes"/>
+        </svg>
+        <div class="mg-tip" id="mgTip"><i></i></div>
+        <div class="mg-orbit">${orbit}</div>
+        <div class="mg-crest">${crestSVG()}</div>
+      </div>
+      <div class="mg-txt"><h1 class="mg-title">Harry Potter</h1>
+      <p class="mg-line" id="mgLine">${MAGIC_LINES[0]}</p>
+      <p class="mg-pct" id="mgPct">0 %</p></div>
+    </div>
+  </div>`;
+}
+
+function magicStart(min) {
+  min = min == null ? MAGIC_MIN : min;
+  document.querySelectorAll('.magic').forEach((x) => x.remove());
+  const wrap = document.createElement('div');
+  wrap.innerHTML = magicHTML();
+  const el = wrap.firstElementChild;
+  document.body.appendChild(el);
+  const arc = $('#mgArc', el), tip = $('#mgTip', el), line = $('#mgLine', el), pct = $('#mgPct', el);
+  const t0 = performance.now();
+  let real = 0, shown = 0, ended = false, li = 0, lineAt = t0, raf = 0, resolveEnd = null;
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+  function frame(now) {
+    const tp = ease(Math.min(1, (now - t0) / min));
+    // показываем не больше, чем загружено, и не быстрее, чем идёт время
+    const target = Math.min(ended ? 1 : real * 0.97, tp);
+    shown += (target - shown) * 0.12;
+    if (target - shown < 0.002) shown = target;
+    arc.style.strokeDashoffset = (MAGIC_LEN * (1 - shown)).toFixed(1);
+    tip.style.transform = `rotate(${(shown * 360 - 90).toFixed(1)}deg)`;
+    tip.style.opacity = shown > 0.01 && shown < 0.999 ? 1 : 0;
+    const p = Math.round(shown * 100);
+    pct.textContent = p + ' %';
+    el.setAttribute('aria-valuenow', String(p));
+    if (now - lineAt > 1100 && li < MAGIC_LINES.length - 1 && shown < 0.98) {
+      lineAt = now;
+      li++;
+      line.classList.add('out');
+      setTimeout(() => { line.textContent = MAGIC_LINES[li]; line.classList.remove('out'); }, 260);
+    }
+    if (ended && shown >= 0.999) { done(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  function done() {
+    cancelAnimationFrame(raf);
+    el.classList.add('full');
+    line.textContent = 'Колода готова';
+    setTimeout(() => {
+      el.classList.add('bye');
+      setTimeout(() => { el.remove(); if (resolveEnd) resolveEnd(); }, 620);
+    }, 380);
+  }
+  raf = requestAnimationFrame(frame);
+  return {
+    el,
+    set(p) { real = Math.max(real, Math.min(1, p)); },
+    finish() { ended = true; real = 1; return new Promise((r) => { resolveEnd = r; }); },
+    // убрать сразу (ошибка загрузки)
+    drop() { cancelAnimationFrame(raf); el.remove(); },
+  };
 }
 
 /* ===== js/45-sound.js ===== */
@@ -1386,9 +1391,7 @@ const SFX = {
   // «Беру»
   say() { tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.1 }); tone(NOTE(64), 0.18, { type: 'triangle', vol: 0.1, at: 0.09 }); },
   // поймали
-  caught() { [76, 83, 88].forEach((n, i) => tone(NOTE(n), 0.35, { type: 'triangle', vol: 0.13, at: i * 0.07 })); hiss(0.3, { ft: 'highpass', f: 5000, vol: 0.06, at: 0.1 }); },
   // всё честно — ошибся тот, кто ловил
-  fair() { [64, 60].forEach((n, i) => tone(NOTE(n), 0.3, { type: 'triangle', vol: 0.11, at: i * 0.14 })); },
   pick() { tone(660, 0.05, { type: 'triangle', vol: 0.07 }); },
   no() { tone(220, 0.16, { type: 'square', vol: 0.04 }); },
   win() { [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), i === 3 ? 0.8 : 0.2, { type: 'triangle', vol: 0.13, at: i * 0.11 })); },
@@ -1624,7 +1627,7 @@ function reconcile(v, G, evs, anim) {
       else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
     }
   }
-  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if ((evs[i].k === 'draw' || evs[i].k === 'pen') && evs[i].from === 'deck') return evs[i].p; return null; })();
+  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if (evs[i].k === 'draw' && evs[i].from === 'deck') return evs[i].p; return null; })();
   let delay = 0;
   for (const [k, s] of S) {
     const o = R.els.get(k);
@@ -1751,25 +1754,12 @@ function onEvent(v, e) {
   switch (e.k) {
     case 'play': case 'transfer': sfx('card'); break;
     case 'cover': sfx('cover'); break;
-    case 'draw': case 'pen': case 'ret': sfx('draw'); break;
+    case 'draw': sfx('draw'); break;
     case 'bito': sfx('bito'); break;
     case 'take': sfx('take'); break;
     case 'back': sfx('pick'); break;
     case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
-    case 'dump': if (mine) sfx('pick'); break;
-    case 'acc': accBanner(v, e); break;
     default: break;
-  }
-}
-function accBanner(v, e) {
-  const by = pname(v, e.p), who = pname(v, e.w);
-  if (e.ok) {
-    const what = (e.ks || []).map((k) => VIO_TEXT[k]).filter(Boolean).join('; ');
-    sfx('caught');
-    banner('Поймали!', `${by} → ${who}: ${what}`, 'ok');
-  } else {
-    sfx('fair');
-    banner('Всё честно', e.p === v.me ? 'Вы берёте штрафную карту' : `${by}: штрафная карта`, 'no');
   }
 }
 function banner(title, sub, kind) {
@@ -1820,10 +1810,10 @@ window.addEventListener('resize', () => { if (App.screen === 'game' && R.v) { cl
 
 /* ===== js/52-input.js ===== */
 // ===================== СТОЛ: касания и перетаскивание =====================
-// Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть; в бито — сбросить тайком.
+// Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
 // Касание карты в руке — выбрать её, потом касание стола или карты на столе. Долгое касание любой открытой карты — крупно.
-// Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту.
-// Касание чужой карты на столе — «Не бьётся!» / «Не по правилам!», своей — «Забрать»; касание соперника — «Жульничает!».
+// Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
+// Ход не по правилам не проходит: карта возвращается, сверху — короткая причина.
 
 const LONG_MS = 480, MOVE_PX = 8;
 let GS = null;   // текущее касание
@@ -1832,7 +1822,13 @@ function doAct(a) {
   const c = App.ctrl;
   if (!c || !c.act) return;
   const r = c.act(a);
-  if (r && r.ok === false && r.why) { toast(r.why); sfx('no'); }
+  if (r && r.ok === false) refused(r.why);
+}
+// ход не прошёл: брошенные карты — на место, причина — сверху
+function refused(why) {
+  if (why) toast(why);
+  sfx('no');
+  for (const o of R.els.values()) if (o.el._drop) { o.el._drop = null; snapEl(o.el); }
 }
 
 function cardKind(v, k) {
@@ -1919,7 +1915,6 @@ function targetAt(x, y) {
       const o = R.els.get(p.a);
       if (o && inRect(x, y, o.el.getBoundingClientRect(), 6)) return { t: 'cover', on: p.a, el: o.el };
     }
-    if (zd && inRect(x, y, zd.getBoundingClientRect())) return { t: 'dump', el: zd };
     const mid = R.g.mid;
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
     return null;
@@ -1998,7 +1993,6 @@ function drop(x, y) {
   if (d.ghost) d.ghost.remove();
   if (t.t === 'play') doAct({ t: 'play', c: d.k });
   else if (t.t === 'cover') doAct({ t: 'cover', c: d.k, on: t.on });
-  else if (t.t === 'dump') doAct({ t: 'dump', c: d.k });
   else if (t.t === 'bito') doAct({ t: 'bito' });
   else if (t.t === 'take') doAct({ t: 'take' });
   else if (t.t === 'draw') doAct({ t: 'draw' });
@@ -2027,7 +2021,6 @@ function tap(g, x, y) {
     tablePop(v, g.k, pair, x, y);
     return;
   }
-  if (g.kind === 'seat') { seatPop(v, g.p, x, y); return; }
   if (g.kind === 'bg' && R.sel) {
     const f = R.g.field;
     if (y > R.g.mid.y - 10 && y < R.g.bar.y && x > f.x - 10 && x < f.x + f.w + 10) { const c = R.sel; R.sel = null; doAct({ t: 'play', c }); return; }
@@ -2049,15 +2042,7 @@ function popAt(x, y, items) {
 function tablePop(v, k, pair, x, y) {
   if (!pair) return;
   const owner = pair.a === k ? pair.ap : pair.dp;
-  if (owner === v.me) {
-    if (pair.d === k || !pair.d) popAt(x, y, [{ t: 'Забрать карту', fn: () => doAct({ t: 'back', c: k }) }]);
-    return;
-  }
-  const t = pair.d === k ? 'Не бьётся!' : 'Не по правилам!';
-  popAt(x, y, [{ t, cls: 'warn', fn: () => doAct({ t: 'acc', c: k }) }]);
-}
-function seatPop(v, p, x, y) {
-  popAt(x, y, [{ t: 'Жульничает!', cls: 'warn', fn: () => doAct({ t: 'acc', w: p }) }]);
+  if (owner === v.me && (pair.d === k || !pair.d)) popAt(x, y, [{ t: 'Забрать карту', fn: () => doAct({ t: 'back', c: k }) }]);
 }
 
 // ---------- крупный просмотр ----------
@@ -2201,11 +2186,11 @@ function showNewSolo() {
   $('#nsGo').onclick = startSolo;
 }
 const LVL_TEXT = {
-  1: 'Ходит почти наугад, жульничество замечает редко.',
+  1: 'Ходит почти наугад.',
   2: 'Играет просто, иногда ошибается.',
   3: 'Играет аккуратно, в концовке считает карты.',
-  4: 'Почти не ошибается, многое замечает.',
-  5: 'Считает карты, ловит почти всё и жульничает хитрее всех.',
+  4: 'Почти не ошибается, помнит вышедшие карты.',
+  5: 'Не ошибается и считает карты до конца.',
 };
 
 function showRules(back) {
@@ -2222,12 +2207,12 @@ function showRules(back) {
       <p>После круга все добирают до шести: сначала тот, кто ходил, потом остальные по кругу, отбивавшийся — последним.</p>
       <p>Колода кончилась: у кого не осталось карт — вышел. Последний с картами — дурак. Последние карты вышли одновременно — ничья.</p>
       <h2>Как за настоящим столом</h2>
-      <p>Приложение ничего не запрещает и не подсказывает. Можно покрыть картой, которая не бьёт, подкинуть не то, взять лишнюю карту, недобрать или тайком сбросить карту в бито.</p>
-      <p>Заметили — ловите до начала следующего круга: коснитесь карты на столе («Не бьётся!», «Не по правилам!») или самого игрока («Жульничает!»).</p>
-      <p>Поймали — жульничество отменяется, а пойманный забирает всё со стола; если стол пуст — берёт штрафную карту. Обвинили зря — штрафную берёт тот, кто ловил.</p>
+      <p>Само здесь только перемешивание. Карты из колоды каждый берёт сам, сам кладёт, кроет, отправляет стол в бито или забирает себе.</p>
+      <p>Ход не по правилам не пройдёт: карта вернётся на место, а сверху появится причина.</p>
       <p>Свою карту можно забрать со стола, пока её не покрыли.</p>
+      <p>Бито объявляет тот, кто ходил, или сосед, который подкидывал. Отбивающийся — только когда подкидывать больше некуда.</p>
       <h2>Управление</h2>
-      <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть, в бито — сбросить. Или коснитесь карты, потом стола.</p>
+      <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть. Или коснитесь карты, потом стола.</p>
       <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту. Долгое касание — карта крупно.</p>
     </div>
   </div></div>`);
@@ -2882,8 +2867,8 @@ function guestCtrl(opt) {
       c.v = m.v;
       c.save();
       if (App.ctrl !== c) return;
-      if (m.res && !m.res.ok && m.res.why) toast(m.res.why);
       App.update();
+      if (m.res && !m.res.ok) refused(m.res.why);
     } else if (m.t === 'full') { toast(m.why || 'Войти не получилось', 3500); c.finish(); showMenu(); }
     else if (m.t === 'end') { toast('Хозяин закрыл игру', 3000); if (!c.v || c.v.phase !== 'over') { c.finish(); showMenu(); } }
     else if (m.t === 'hb' && App.screen === 'lobby') showLobbyGuest();
@@ -3305,8 +3290,14 @@ async function wifiGuestJoin(saved, fromLock) {
   };
   document.body.dataset.felt = SET.felt;
   deckSavedKey().then((raw) => {
-    if (raw) { DECK.raw = raw; openDeck(route); } else showLock(route);
-  }).catch(() => showLock(route));
+    if (raw) { DECK.raw = raw; openDeck(route); } else splash(route);
+  }).catch(() => splash(route));
+  // колода ещё не открыта на этом устройстве: короткая заставка, под ней — вопросы
+  function splash(next) {
+    const m = magicStart(2600);
+    showLock(next);
+    m.finish();
+  }
 })();
 </script>
 </body>

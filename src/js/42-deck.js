@@ -66,12 +66,18 @@ async function fetchBytes(url, onProgress) {
 }
 const deckType = () => (DECK.meta && DECK.meta.ext === 'svg' ? 'image/svg+xml' : 'image/jpeg');
 
+// onProgress(доля 0…1): скачивание — до 0,8, расшифровка — 0,88, раскладка картинок — до 1
 async function deckLoad(onProgress) {
   if (DECK.ready) return true;
-  const files = unpackDeck(await lockOpen(DECK.raw, await fetchBytes(DECK_DIR + 'm.bin', onProgress)));
+  const pr = onProgress || (() => {});
+  const bytes = await fetchBytes(DECK_DIR + 'm.bin', (p) => pr(p * 0.8));
+  const files = unpackDeck(await lockOpen(DECK.raw, bytes));
+  pr(0.88);
   for (const [f, b] of Object.entries(files)) DECK.urls[f.replace(/\.\w+$/, '')] = URL.createObjectURL(new Blob([b], { type: deckType() }));
   // заранее раскодировать картинки — карты не мигают при первом показе
-  await Promise.all(Object.values(DECK.urls).map((u) => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : null; }));
+  const us = Object.values(DECK.urls);
+  let n = 0;
+  await Promise.all(us.map((u) => { const im = new Image(); im.src = u; return (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => pr(0.88 + 0.12 * (++n / us.length))); }));
   DECK.ready = true;
   return true;
 }
@@ -122,18 +128,19 @@ function showLock(next) {
   void el;
 }
 
-// загрузка колоды с полосой
+// загрузка колоды — под экраном загрузки (44-magic.js); меню рисуется под ним и открывается, когда он гаснет
 async function openDeck(next) {
-  show('lock', `<div class="page lock"><div class="wrap"><div class="crest">${crestSVG()}</div><h1 class="title">Harry Potter</h1>
-    <div class="loadbar"><i id="ldBar"></i></div><p class="hint center">Раскладываю колоду…</p></div></div>`);
+  const m = magicStart();
   try {
-    await deckLoad((p) => { const b = $('#ldBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+    await deckLoad((p) => m.set(p));
   } catch (e) {
+    m.drop();
     show('lock', `<div class="page lock"><div class="wrap"><h1 class="title">Harry Potter</h1><p class="lead">Колода не загрузилась. Проверьте интернет и откройте приложение ещё раз.</p><div class="mbtns"><button class="btn" id="ldRe">Ещё раз</button></div></div></div>`);
     $('#ldRe').onclick = () => openDeck(next);
     return;
   }
   next();
+  await m.finish();
 }
 
 // герб: четыре четверти цветами факультетов и золотые «HP» (тот же рисунок, что на значке)

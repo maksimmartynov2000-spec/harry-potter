@@ -1,8 +1,8 @@
 // ===================== СТОЛ: касания и перетаскивание =====================
-// Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть; в бито — сбросить тайком.
+// Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
 // Касание карты в руке — выбрать её, потом касание стола или карты на столе. Долгое касание любой открытой карты — крупно.
-// Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту.
-// Касание чужой карты на столе — «Не бьётся!» / «Не по правилам!», своей — «Забрать»; касание соперника — «Жульничает!».
+// Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
+// Ход не по правилам не проходит: карта возвращается, сверху — короткая причина.
 
 const LONG_MS = 480, MOVE_PX = 8;
 let GS = null;   // текущее касание
@@ -11,7 +11,13 @@ function doAct(a) {
   const c = App.ctrl;
   if (!c || !c.act) return;
   const r = c.act(a);
-  if (r && r.ok === false && r.why) { toast(r.why); sfx('no'); }
+  if (r && r.ok === false) refused(r.why);
+}
+// ход не прошёл: брошенные карты — на место, причина — сверху
+function refused(why) {
+  if (why) toast(why);
+  sfx('no');
+  for (const o of R.els.values()) if (o.el._drop) { o.el._drop = null; snapEl(o.el); }
 }
 
 function cardKind(v, k) {
@@ -98,7 +104,6 @@ function targetAt(x, y) {
       const o = R.els.get(p.a);
       if (o && inRect(x, y, o.el.getBoundingClientRect(), 6)) return { t: 'cover', on: p.a, el: o.el };
     }
-    if (zd && inRect(x, y, zd.getBoundingClientRect())) return { t: 'dump', el: zd };
     const mid = R.g.mid;
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
     return null;
@@ -177,7 +182,6 @@ function drop(x, y) {
   if (d.ghost) d.ghost.remove();
   if (t.t === 'play') doAct({ t: 'play', c: d.k });
   else if (t.t === 'cover') doAct({ t: 'cover', c: d.k, on: t.on });
-  else if (t.t === 'dump') doAct({ t: 'dump', c: d.k });
   else if (t.t === 'bito') doAct({ t: 'bito' });
   else if (t.t === 'take') doAct({ t: 'take' });
   else if (t.t === 'draw') doAct({ t: 'draw' });
@@ -206,7 +210,6 @@ function tap(g, x, y) {
     tablePop(v, g.k, pair, x, y);
     return;
   }
-  if (g.kind === 'seat') { seatPop(v, g.p, x, y); return; }
   if (g.kind === 'bg' && R.sel) {
     const f = R.g.field;
     if (y > R.g.mid.y - 10 && y < R.g.bar.y && x > f.x - 10 && x < f.x + f.w + 10) { const c = R.sel; R.sel = null; doAct({ t: 'play', c }); return; }
@@ -228,15 +231,7 @@ function popAt(x, y, items) {
 function tablePop(v, k, pair, x, y) {
   if (!pair) return;
   const owner = pair.a === k ? pair.ap : pair.dp;
-  if (owner === v.me) {
-    if (pair.d === k || !pair.d) popAt(x, y, [{ t: 'Забрать карту', fn: () => doAct({ t: 'back', c: k }) }]);
-    return;
-  }
-  const t = pair.d === k ? 'Не бьётся!' : 'Не по правилам!';
-  popAt(x, y, [{ t, cls: 'warn', fn: () => doAct({ t: 'acc', c: k }) }]);
-}
-function seatPop(v, p, x, y) {
-  popAt(x, y, [{ t: 'Жульничает!', cls: 'warn', fn: () => doAct({ t: 'acc', w: p }) }]);
+  if (owner === v.me && (pair.d === k || !pair.d)) popAt(x, y, [{ t: 'Забрать карту', fn: () => doAct({ t: 'back', c: k }) }]);
 }
 
 // ---------- крупный просмотр ----------

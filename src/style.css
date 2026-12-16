@@ -188,4 +188,52 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .endbox .btn.sec { background: transparent; color: #f1e7d0; border-color: rgba(255, 255, 255, .25); }
 .endbox .hint { color: #bfb29a; }
 .wait-note { position: absolute; z-index: 25; left: 50%; top: calc(max(var(--sat), 6px) + 56px); transform: translateX(-50%); background: rgba(150, 40, 40, .9); color: #fff; font-size: 14px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { 
+@media (prefers-reduced-motion: reduce) { .tbl .tag.say { animation: none; } }
+
+/* ===================== загрузка: ночное небо, герб, золотое кольцо ===================== */
+.magic { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #f3e6c4;
+  background: radial-gradient(120% 80% at 50% 38%, #1d2b52 0%, #111a35 42%, #070a16 100%); transition: opacity .6s ease, transform .6s ease; }
+.magic.bye { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.mg-sky, .mg-motes { position: absolute; inset: 0; pointer-events: none; }
+.mg-sky i { position: absolute; border-radius: 50%; background: #fff8e0; box-shadow: 0 0 6px rgba(255, 240, 200, .8); animation: mgTwinkle 3s ease-in-out infinite; }
+@keyframes mgTwinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+.mg-motes i { position: absolute; bottom: -12px; width: 4px; height: 4px; border-radius: 50%; background: #ffd77a; box-shadow: 0 0 10px 2px rgba(255, 200, 90, .7); animation: mgRise 6s linear infinite; opacity: 0; }
+@keyframes mgRise { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(var(--dx), -105vh) scale(1.1); opacity: 0; } }
+.mg-core { position: relative; display: flex; flex-direction: column; align-items: center; padding: 20px; text-align: center; }
+.mg-txt { display: flex; flex-direction: column; align-items: center; }
+.mg-ring { --rw: min(62vw, 46vh, 260px); position: relative; width: var(--rw); aspect-ratio: 1; flex: none; }
+.mg-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.mg-track { fill: none; stroke: rgba(230, 192, 106, .14); stroke-width: 5; }
+.mg-arc { fill: none; stroke: url(#mgAu); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 210, 120, .75)); }
+.mg-runes { fill: none; stroke: rgba(230, 192, 106, .28); stroke-width: 1.2; stroke-dasharray: 2 9; animation: mgSpin 40s linear infinite; transform-origin: 110px 110px; }
+@keyframes mgSpin { to { transform: rotate(360deg); } }
+/* искра на кончике кольца: поворачивается вместе с ним */
+.mg-tip { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; }
+.mg-tip i { position: absolute; left: calc(50% + 50% * 92 / 110); top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, #ffe3a0 45%, rgba(255, 190, 80, 0) 70%); box-shadow: 0 0 18px 6px rgba(255, 210, 120, .6); animation: mgFlick .35s ease-in-out infinite alternate; }
+@keyframes mgFlick { from { transform: scale(.8); } to { transform: scale(1.25); } }
+.mg-orbit { position: absolute; inset: 0; animation: mgSpin 9s linear infinite; }
+.mg-orbit i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 3px var(--c);
+  transform: rotate(var(--a)) translateY(calc(var(--rw) * -.57)); opacity: .85; }
+.mg-crest { position: absolute; left: 50%; top: 50%; width: 44%; transform: translate(-50%, -52%); animation: mgFloat 3.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)) drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); }
+.mg-crest svg { display: block; width: 100%; height: auto; }
+@keyframes mgFloat { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
+.magic.full .mg-crest { animation: mgFlash .6s ease-out; }
+@keyframes mgFlash { 0% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } 40% { filter: drop-shadow(0 0 40px rgba(255, 230, 160, 1)) brightness(1.25); } 100% { filter: drop-shadow(0 0 14px rgba(255, 210, 120, .35)); } }
+.mg-title { margin: 26px 0 6px; font-family: var(--serif); font-size: clamp(32px, 8vw, 46px); letter-spacing: .02em;
+  background: linear-gradient(100deg, #a8781f 0%, #f6dd97 35%, #fffbe9 50%, #f6dd97 65%, #a8781f 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: mgShine 3s linear infinite; }
+@keyframes mgShine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.mg-line { margin: 4px 0 0; min-height: 1.4em; font-family: var(--serif); font-style: italic; font-size: 17px; color: #e9dcb8; transition: opacity .26s, transform .26s; }
+.mg-line.out { opacity: 0; transform: translateY(6px); }
+.mg-pct { margin: 10px 0 0; font-size: 13px; letter-spacing: .12em; color: rgba(233, 220, 184, .6); font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .mg-core { flex-direction: row; gap: 28px; text-align: left; align-items: center; }
+  .mg-ring { --rw: min(58vh, 230px); }
+  .mg-txt { align-items: flex-start; }
+  .mg-title { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-sky i, .mg-motes i, .mg-runes, .mg-orbit, .mg-crest, .mg-title, .mg-tip i { animation: none; }
+  .mg-motes { display: none; }
+}

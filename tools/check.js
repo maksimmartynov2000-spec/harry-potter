@@ -1,5 +1,5 @@
 // Проверка приложения в браузере (Playwright): колода по вопросам, вид на всех устройствах, партия касаниями и перетаскиванием,
-// ловля жульничества, партия целиком, сеть (хозяин и гость, сообщения передаёт сама проверка вместо брокеров),
+// неправильный ход не проходит, партия целиком, сеть (хозяин и гость, сообщения передаёт сама проверка вместо брокеров),
 // Wi‑Fi (настоящий WebRTC между двумя страницами, коды текстом, ключ колоды — по этому соединению), самообновление, без интернета.
 // Колода в проверке — учебная (.work/testdeck), настоящая не нужна. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js          — всё (около 3 минут)
@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { serve, unlock, ROOT, WORK, TEST_A } = require('../tests/site');
+const { serve, unlock, magicGone, ROOT, WORK, TEST_A } = require('../tests/site');
 
 const QUICK = process.argv.includes('quick');
 const OUT = path.join(WORK, 'check');
@@ -100,7 +100,14 @@ async function lockTest() {
   ok(await until(page, () => App.screen === 'menu', null, 15000), 'верный ответ (в другом написании) — колода открыта');
   ok(await page.evaluate(() => !!localStorage.getItem('hpd:dk') && !JSON.stringify(localStorage).includes('Пушок')), 'на устройстве — ключ, ответов нет');
   await page.reload();
-  ok(await until(page, () => App.screen === 'menu', null, 10000), 'после перезапуска — сразу меню');
+  ok(await until(page, () => !!document.querySelector('.magic #mgArc'), null, 3000), 'при запуске — экран загрузки');
+  const tl = Date.now();
+  await sleep(1500);
+  await shot(page, 'loading');
+  await magicGone(page);
+  const dt = Date.now() - tl + 1500;
+  ok(dt >= 3000 && dt < 9000, `загрузка — несколько секунд (${(dt / 1000).toFixed(1)} с)`);
+  ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
   ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
   await ctx.close();
@@ -197,10 +204,22 @@ async function play() {
   ok(await page.evaluate(() => App.ctrl.G.players[0].hand.length === 2), 'колоду — к себе: ещё карта');
   for (let i = 0; i < 4; i++) { await page.mouse.click(deckC.x, deckC.y); await sleep(120); }
   await until(page, () => App.ctrl.G.players.every((p) => p.hand.length === 6), null, 8000);
-  ok(await page.evaluate(() => !App.ctrl.G.vio.length), 'раздача без нарушений');
+  ok(await page.evaluate(() => App.ctrl.G.players.every((p) => p.hand.length === 6)), 'раздача: у всех по 6');
+  await sleep(900);   // карты долетели до рук — колода под пальцем свободна
+  await page.mouse.click(deckC.x, deckC.y);
+  await sleep(150);
+  ok(await page.evaluate(() => App.ctrl.G.players[0].hand.length === 6) && await page.isVisible('#toast'), 'седьмую карту взять нельзя — причина сверху');
   await shot(page, 'play-dealt');
-  // ход: останавливаем бота и ходим первыми сами (если первым не мы — это нарушение «не в свою очередь», его и поймаем)
-  await page.evaluate(() => { clearInterval(App.ctrl.loop); });
+  // ход: останавливаем бота и ходим первыми сами
+  // (бот мог уже сходить младшим козырем — его карта возвращается ему в руку)
+  await page.evaluate(() => {
+    clearInterval(App.ctrl.loop);
+    const G = App.ctrl.G;
+    for (const p of G.table) { G.players[p.ap].hand.push(p.a); if (p.d) G.players[p.dp].hand.push(p.d); }
+    G.table = []; G.started = true; G.att = 0; G.def = 1; G.open = false;
+    App.update();
+  });
+  await sleep(500);
   const myFirst = await page.evaluate(() => sortHand(App.ctrl.G.players[0].hand, App.ctrl.G.ts, SET.sort)[0]);
   const fc = await handPt(page, myFirst);
   await dragTo(page, fc, { x: 196, y: 430 });
@@ -208,7 +227,7 @@ async function play() {
   ok(await page.evaluate(intact), 'карты целы');
   await shot(page, 'play-move');
   // забрать свою карту обратно: касание карты стола → «Забрать карту»
-  let tc = await center(page, cardSel(myFirst));
+  const tc = await center(page, cardSel(myFirst));
   await page.mouse.click(tc.x, tc.y);
   await sleep(150);
   ok(await page.isVisible('#pop'), 'касание своей карты на столе — кнопка «Забрать»');
@@ -217,6 +236,7 @@ async function play() {
   await sleep(400);
   ok(await page.evaluate((c) => !App.ctrl.G.table.length && App.ctrl.G.players[0].hand.includes(c), myFirst), 'карта вернулась в руку');
   // выбрать касанием и коснуться стола
+  await page.evaluate(() => { const G = App.ctrl.G; G.started = true; G.att = 0; G.def = 1; App.update(); });
   const c2 = await handPt(page, myFirst);
   await page.mouse.click(c2.x, c2.y);
   await sleep(200);
@@ -224,63 +244,51 @@ async function play() {
   await page.mouse.click(196, 460);
   await sleep(400);
   ok(await page.evaluate(() => App.ctrl.G.table.length === 1), 'потом касание стола — ход');
-  // бот кроет: подменяем его ход нарочно «не той» картой
-  const bad = await page.evaluate(() => {
-    const G = App.ctrl.G, a = G.table[0].a, h = G.players[1].hand;
-    const c = h.find((x) => !beats(x, a, G.ts)) || h[0];
-    act(G, 1, { t: 'cover', c, on: a });
-    App.update();
-    return { c, fake: !beats(c, a, G.ts) };
+  // бот отбивается; покрыл — я отправляю стопку в бито, нет — он забирает
+  const r1 = await page.evaluate(() => {
+    const G = App.ctrl.G, a = G.table[0].a, b = G.players[1].hand.find((x) => beats(x, a, G.ts));
+    if (b) { act(G, 1, { t: 'cover', c: b, on: a }); App.update(); return 'cover'; }
+    act(G, 1, { t: 'say', s: 'take' }); act(G, 1, { t: 'take' }); App.update(); return 'take';
   });
   await sleep(500);
-  tc = await center(page, cardSel(bad.c));
-  await page.mouse.click(tc.x, tc.y);
+  if (r1 === 'cover') {
+    await dragTo(page, await center(page, cardSel(myFirst)), await center(page, '#zDisc'));
+    ok(await page.evaluate((c) => !App.ctrl.G.table.length && App.ctrl.G.disc.includes(c), myFirst), 'стопку со стола — в бито');
+  }
+  // соперник — просто место за столом: касание ничего не открывает
+  await page.mouse.click(...Object.values(await center(page, '.seat')));
   await sleep(150);
-  const popTxt = await page.textContent('#pop');
-  ok(/Не бьётся/.test(popTxt), 'касание чужой покрывающей карты — «Не бьётся!»');
-  const before = await page.evaluate(() => App.ctrl.G.players.map((p) => p.hand.length));
-  await page.click('#pop button');
-  await sleep(500);
-  const after = await page.evaluate(() => App.ctrl.G.players.map((p) => p.hand.length));
-  if (bad.fake) ok(after[1] === before[1] + 2 && (await page.evaluate(() => !App.ctrl.G.table.length)), '«Поймали!» — бот забрал стол');
-  else ok(after[0] === before[0] + 1, '«Всё честно» — мне штрафная');
-  await sleep(200);
-  await shot(page, 'play-caught');
-  ok(await page.isVisible('#banner'), 'объявление на столе');
-  // жульничает ли соперник? ложное обвинение — мне штрафная
-  await page.evaluate(() => { R.banQ = []; });
-  const seat = await center(page, '.seat');
-  const n0 = await page.evaluate(() => App.ctrl.G.players[0].hand.length);
-  await page.mouse.click(seat.x, seat.y);
-  await sleep(150);
-  ok(/Жульничает/.test(await page.textContent('#pop')), 'касание соперника — «Жульничает!»');
-  await page.click('#pop button');
-  await sleep(400);
-  ok(await page.evaluate((n) => App.ctrl.G.players[0].hand.length === n + 1, n0), 'обвинили зря — штрафная');
-  // покрыть перетаскиванием: бот ходит на меня
+  ok(!(await page.isVisible('#pop')), 'касание соперника — без всплывающих кнопок');
+  // покрыть: бот ходит на меня; не той картой — не проходит, той — проходит
   const cov = await page.evaluate(() => {
     const G = App.ctrl.G;
-    if (G.table.length) act(G, 0, { t: 'bito' });
+    for (const p of [0, 1]) while (owedNow(G)[p] > 0) act(G, p, { t: 'draw' });
     G.att = 1; G.def = 0; G.started = true;
     const h0 = G.players[0].hand;
-    // ход бота той картой, которую мне есть чем побить
-    for (const a of G.players[1].hand) { const b = h0.find((x) => beats(x, a, G.ts)); if (b) { act(G, 1, { t: 'play', c: a }); App.update(); return { a, b }; } }
+    for (const a of G.players[1].hand) {
+      const b = h0.find((x) => beats(x, a, G.ts)), n = h0.find((x) => !beats(x, a, G.ts));
+      if (b && n) { act(G, 1, { t: 'play', c: a }); App.update(); return { a, b, n }; }
+    }
     return null;
   });
+  ok(!!cov, 'нашёлся ход, чтобы проверить защиту');
   if (cov) {
     await sleep(500);
+    await page.evaluate(() => { const t = $('#toast'); if (t) t.hidden = true; });
+    await dragTo(page, await handPt(page, cov.n), await center(page, cardSel(cov.a)));
+    await sleep(350);
+    ok(await page.evaluate((x) => App.ctrl.G.table[0].d === null && App.ctrl.G.players[0].hand.includes(x.n), cov) && await page.isVisible('#toast'), 'покрыть не той картой — не проходит, причина сверху');
+    ok(await page.evaluate((x) => { const o = R.els.get(x.n); return !!o && !o.el._drop && !o.el.style.translate; }, cov), 'карта вернулась в руку');
+    await shot(page, 'play-refused');
     await dragTo(page, await handPt(page, cov.b), await center(page, cardSel(cov.a)));
     ok(await page.evaluate((x) => App.ctrl.G.table.some((p) => p.a === x.a && p.d === x.b), cov), 'карту — на карту стола: покрыл');
     await shot(page, 'play-cover');
-    // стопку — в бито
-    const disc = await center(page, '#zDisc');
-    await dragTo(page, await center(page, cardSel(cov.a)), disc);
-    ok(await page.evaluate((x) => !App.ctrl.G.table.length && App.ctrl.G.disc.includes(x.a), cov), 'стопку со стола — в бито');
+    // бито объявляет ходивший, а не я
+    await dragTo(page, await center(page, cardSel(cov.a)), await center(page, '#zDisc'));
+    ok(await page.evaluate(() => App.ctrl.G.table.length === 1), 'отбивающийся не может сам отправить стол в бито');
+    await page.evaluate(() => { act(App.ctrl.G, 1, { t: 'bito' }); App.update(); });
+    ok(await page.evaluate((x) => !App.ctrl.G.table.length && App.ctrl.G.disc.includes(x.a), cov), 'ходивший отправил в бито');
   }
-  // тайком сбросить в бито
-  const dumpC = await page.evaluate(() => App.ctrl.G.players[0].hand[0]);
-  await dragTo(page, await handPt(page, dumpC), await center(page, '#zDisc'));
-  ok(await page.evaluate((c) => App.ctrl.G.disc.includes(c) && App.ctrl.G.vio.some((v) => v.k === 'dump' && v.p === 0), dumpC), 'карту — в бито: сброшена (нарушение записано)');
   // долгое касание — крупно
   const zc = await page.evaluate(() => App.ctrl.G.players[0].hand[0]);
   const zp = await handPt(page, zc);
@@ -297,6 +305,7 @@ async function play() {
   const st = await page.evaluate(() => JSON.stringify(App.ctrl.G.players.map((p) => p.hand)));
   await page.reload();
   await until(page, () => App.screen === 'menu', null, 10000);
+  await magicGone(page);
   await page.click('#mCont');
   ok(await until(page, (s) => App.screen === 'game' && JSON.stringify(App.ctrl.G.players.map((p) => p.hand)) === s, st), 'перезапуск — партия на месте');
   ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);

@@ -215,7 +215,7 @@ function reconcile(v, G, evs, anim) {
       else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
     }
   }
-  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if ((evs[i].k === 'draw' || evs[i].k === 'pen') && evs[i].from === 'deck') return evs[i].p; return null; })();
+  const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if (evs[i].k === 'draw' && evs[i].from === 'deck') return evs[i].p; return null; })();
   let delay = 0;
   for (const [k, s] of S) {
     const o = R.els.get(k);
@@ -342,25 +342,12 @@ function onEvent(v, e) {
   switch (e.k) {
     case 'play': case 'transfer': sfx('card'); break;
     case 'cover': sfx('cover'); break;
-    case 'draw': case 'pen': case 'ret': sfx('draw'); break;
+    case 'draw': sfx('draw'); break;
     case 'bito': sfx('bito'); break;
     case 'take': sfx('take'); break;
     case 'back': sfx('pick'); break;
     case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
-    case 'dump': if (mine) sfx('pick'); break;
-    case 'acc': accBanner(v, e); break;
     default: break;
-  }
-}
-function accBanner(v, e) {
-  const by = pname(v, e.p), who = pname(v, e.w);
-  if (e.ok) {
-    const what = (e.ks || []).map((k) => VIO_TEXT[k]).filter(Boolean).join('; ');
-    sfx('caught');
-    banner('Поймали!', `${by} → ${who}: ${what}`, 'ok');
-  } else {
-    sfx('fair');
-    banner('Всё честно', e.p === v.me ? 'Вы берёте штрафную карту' : `${by}: штрафная карта`, 'no');
   }
 }
 function banner(title, sub, kind) {

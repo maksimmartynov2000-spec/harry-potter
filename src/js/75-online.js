@@ -201,8 +201,8 @@ function guestCtrl(opt) {
       c.v = m.v;
       c.save();
       if (App.ctrl !== c) return;
-      if (m.res && !m.res.ok && m.res.why) toast(m.res.why);
       App.update();
+      if (m.res && !m.res.ok) refused(m.res.why);
     } else if (m.t === 'full') { toast(m.why || 'Войти не получилось', 3500); c.finish(); showMenu(); }
     else if (m.t === 'end') { toast('Хозяин закрыл игру', 3000); if (!c.v || c.v.phase !== 'over') { c.finish(); showMenu(); } }
     else if (m.t === 'hb' && App.screen === 'lobby') showLobbyGuest();

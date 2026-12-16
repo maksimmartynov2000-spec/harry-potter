@@ -117,6 +117,12 @@
   };
   document.body.dataset.felt = SET.felt;
   deckSavedKey().then((raw) => {
-    if (raw) { DECK.raw = raw; openDeck(route); } else showLock(route);
-  }).catch(() => showLock(route));
+    if (raw) { DECK.raw = raw; openDeck(route); } else splash(route);
+  }).catch(() => splash(route));
+  // колода ещё не открыта на этом устройстве: короткая заставка, под ней — вопросы
+  function splash(next) {
+    const m = magicStart(2600);
+    showLock(next);
+    m.finish();
+  }
 })();

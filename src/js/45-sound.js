@@ -90,9 +90,7 @@ const SFX = {
   // «Беру»
   say() { tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.1 }); tone(NOTE(64), 0.18, { type: 'triangle', vol: 0.1, at: 0.09 }); },
   // поймали
-  caught() { [76, 83, 88].forEach((n, i) => tone(NOTE(n), 0.35, { type: 'triangle', vol: 0.13, at: i * 0.07 })); hiss(0.3, { ft: 'highpass', f: 5000, vol: 0.06, at: 0.1 }); },
   // всё честно — ошибся тот, кто ловил
-  fair() { [64, 60].forEach((n, i) => tone(NOTE(n), 0.3, { type: 'triangle', vol: 0.11, at: i * 0.14 })); },
   pick() { tone(660, 0.05, { type: 'triangle', vol: 0.07 }); },
   no() { tone(220, 0.16, { type: 'square', vol: 0.04 }); },
   win() { [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), i === 3 ? 0.8 : 0.2, { type: 'triangle', vol: 0.13, at: i * 0.11 })); },

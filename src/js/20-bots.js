@@ -1,20 +1,20 @@
 // ===================== БОТЫ =====================
 // Бот играет тем же действием act(), что и человек, по одному действию за раз: пульт партии зовёт botStep и выдерживает паузу.
-// Пять уровней. slip — доля «промахов»: случайная карта вместо разумной. Чем выше уровень — тем экономнее бьёт и подкидывает, тем лучше помнит вышедшие и взятые карты,
-// тем чаще ловит чужое жульничество и тем хитрее жульничает сам (бьёт «похожей» картой той же масти, сбрасывает мелочь в бито).
-// Знания бота: только то, что видно за столом (карты, взятые со стола, и ушедшие в бито), и замеченные нарушения.
+// Пять уровней. slip — доля «промахов»: случайная карта вместо разумной. Чем выше уровень — тем экономнее бьёт и подкидывает,
+// тем лучше помнит вышедшие и взятые карты; с «Старосты» в конце партии вдвоём считает точно.
+// Знания бота: только то, что видно за столом (карты, взятые со стола, и ушедшие в бито).
 
 const BOT_LVL = [null,
-  { name: 'Первокурсник', smart: 0, slip: 0.6, cheat: 0.03, see: 0.2, hide: 0.07, think: 1.15 },
-  { name: 'Ученик', smart: 1, slip: 0.35, cheat: 0.05, see: 0.35, hide: 0.14, think: 1.05 },
-  { name: 'Староста', smart: 2, slip: 0.18, cheat: 0.07, see: 0.5, hide: 0.22, think: 1 },
-  { name: 'Профессор', smart: 3, slip: 0.07, cheat: 0.09, see: 0.65, hide: 0.3, think: 0.95 },
-  { name: 'Директор', smart: 4, slip: 0, cheat: 0.11, see: 0.8, hide: 0.42, think: 0.9 },
+  { name: 'Первокурсник', smart: 0, slip: 0.6, think: 1.15 },
+  { name: 'Ученик', smart: 1, slip: 0.35, think: 1.05 },
+  { name: 'Староста', smart: 2, slip: 0.18, think: 1 },
+  { name: 'Профессор', smart: 3, slip: 0.07, think: 0.95 },
+  { name: 'Директор', smart: 4, slip: 0, think: 0.9 },
 ];
 const BOT_NAMES = ['Лев', 'Змей', 'Ворон', 'Барсук', 'Феникс', 'Филин', 'Грифон', 'Единорог'];
 
 const cardVal = (c, ts) => rankOf(c) + (suitOf(c) === ts ? 13 : 0);
-const newBotMem = () => ({ evn: 0, known: {}, gone: [], judged: [], acc: [], sayAt: 0, cheatRid: -1, next: 0 });
+const newBotMem = () => ({ evn: 0, known: {}, gone: [], sayAt: 0, next: 0 });
 
 function botLearn(G, pid, B) {
   for (const e of G.ev) {
@@ -112,7 +112,7 @@ function botEnd(G, pid, B) {
   if (live.length !== 2 || !live.includes(pid) || !live.includes(G.att) || !live.includes(G.def)) return null;
   const opp = live[0] === pid ? live[1] : live[0];
   const guess = botGuessHand(G, pid, B, opp);
-  if (guess.length !== handOf(G, opp).length) return null; // кто-то сжульничал — карты не сходятся
+  if (guess.length !== handOf(G, opp).length) return null;
   const ts = G.ts, lim = Math.min(tableLimit(G), 6);
   const meAtt = G.att === pid;
   const A = meAtt ? handOf(G, pid).slice() : guess, D = meAtt ? guess : handOf(G, pid).slice();
@@ -167,23 +167,6 @@ function botStep(G, pid, B, now, rnd) {
   const P = G.players[pid], L = BOT_LVL[P.bot] || BOT_LVL[3], ts = G.ts;
   botLearn(G, pid, B);
 
-  // ---- ловим чужое жульничество ----
-  for (const v of G.vio) {
-    if (v.p === pid || B.judged.includes(v.id) || !catchable(G, v)) continue;
-    B.judged.push(v.id);
-    if (B.judged.length > 200) B.judged.shift();
-    const onTable = VIO_TABLE.has(v.k) || v.k === 'bito';
-    if (rnd() < (onTable ? L.see : L.hide)) B.acc.push({ at: now + (700 + rnd() * 1900) * (1.25 - L.smart * 0.1), id: v.id, w: v.p, c: VIO_TABLE.has(v.k) ? v.c : null });
-  }
-  if (B.acc.length && now >= B.acc[0].at) {
-    const a = B.acc.shift();
-    const v = G.vio.find((x) => x.id === a.id);
-    if (v && catchable(G, v)) {
-      if (a.c && G.table.some((p) => p.a === a.c || p.d === a.c)) return { t: 'acc', c: a.c };
-      return { t: 'acc', w: a.w };
-    }
-  }
-
   const hand = handOf(G, pid);
   const owe = owedNow(G);
 
@@ -201,23 +184,17 @@ function botStep(G, pid, B, now, rnd) {
   // ---- стол пуст: добор и начало круга ----
   if (!G.table.length) {
     if (owe[pid] > 0) return { t: 'draw' };
-    // жульничество: лишняя карта, пока колода толстая
-    if (hand.length >= HAND && G.deck.length > 8 && B.cheatRid !== G.rid && G.started && rnd() < L.cheat * 0.25) { B.cheatRid = G.rid; return { t: 'draw' }; }
-    if (!hand.length) return null;
-    let leader = G.att;
-    if (!G.started) { if (!drawDone(G)) return null; leader = lowestTrumpHolder(G); if (leader == null) leader = 0; }
-    if (leader !== pid) return null;
-    if (!drawDone(G) && now - G.at < 9000) return null;
+    if (!hand.length || !drawDone(G)) return null;
+    const leader = leaderOf(G);
+    if (leader != null && leader !== pid) return null;
+    if (leader == null && pid !== G.players.findIndex((p) => p.hand.length)) return null;
     return { t: 'play', c: botLead(G, pid, B, L, rnd) };
   }
-
-  // посреди круга можно добрать то, что недобрал до его начала
-  if (G.open && G.owe[pid] > 0 && G.deck.length) return { t: 'draw' };
 
   const unc = uncovered(G);
   // ---- отбиваюсь ----
   if (G.def === pid) {
-    if (!unc.length) return now - G.at > 6000 ? { t: 'bito' } : null;
+    if (!unc.length) return now - G.at > 1200 && (G.table.length >= tableLimit(G) || !hand.length) ? { t: 'bito' } : null;
     // сказал «беру» — ждёт, пока подкинут (людям — дольше)
     if (P.say === 'take') return now - Math.max(B.sayAt, G.at) > (attackers(G).some((q) => !G.players[q].bot) ? 4500 : 2300) ? { t: 'take' } : null;
     if (!hand.length) { B.sayAt = now; return { t: 'say', s: 'take' }; }
@@ -239,15 +216,7 @@ function botStep(G, pid, B, now, rnd) {
       if (rnd() < L.slip) { const all = hand.filter((c) => beats(c, pair.a, ts)); b = all[Math.floor(rnd() * all.length)]; }
       return { t: 'cover', on: pair.a, c: b };
     }
-    // нечем бить: жульничество или «беру»
-    if (B.cheatRid !== G.rid && rnd() < L.cheat * 2.5) {
-      B.cheatRid = G.rid;
-      if (L.smart >= 2 && unc.length === G.table.length && unc.length <= 2 && rnd() < 0.25) return { t: 'bito' };
-      // хитрые — той же мастью и чуть младше (похоже на правду), простые — любой мелочью
-      const same = hand.filter((c) => suitOf(c) === suitOf(pair.a)).sort((x, y) => rankOf(y) - rankOf(x));
-      const fake = L.smart >= 2 && same.length ? same[0] : hand.slice().sort((x, y) => cardVal(x, ts) - cardVal(y, ts))[0];
-      return { t: 'cover', on: pair.a, c: fake };
-    }
+    // нечем бить — «беру»
     B.sayAt = now;
     return { t: 'say', s: 'take' };
   }
@@ -265,20 +234,11 @@ function botStep(G, pid, B, now, rnd) {
         .sort((x, y) => cardVal(x, ts) - cardVal(y, ts));
       const go = L.smart === 0 ? rnd() < 0.5 : true;
       if (cand.length && go && (unc.length === 0 || taking || rankOf(cand[0]) === rankOf(G.table[0].a))) return { t: 'play', c: cand[0] };
-      // жульничество: подкинуть мелочь не того достоинства, пока отбивающийся занят
-      if (!taking && unc.length && B.cheatRid !== G.rid && rnd() < L.cheat * 0.35) {
-        const junk = hand.filter((c) => !ranks.has(rankOf(c)) && suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
-        if (junk) { B.cheatRid = G.rid; return { t: 'play', c: junk }; }
-      }
     }
     // всё покрыто, подкидывать нечего — бито (начавший круг)
     if (!unc.length && pid === G.att) {
       const humans = attackers(G).some((q) => !G.players[q].bot);
       if (now - G.at > (humans ? 2800 : 1500)) {
-        if (L.smart >= 2 && B.cheatRid !== G.rid && G.deck.length > 4 && rnd() < L.cheat * 0.8) {
-          const low = hand.filter((c) => suitOf(c) !== ts).sort((x, y) => rankOf(x) - rankOf(y))[0];
-          if (low) { B.cheatRid = G.rid; return { t: 'dump', c: low }; }
-        }
         return { t: 'bito' };
       }
     }
@@ -292,7 +252,6 @@ function botDelay(a, P, rnd) {
   const L = BOT_LVL[P.bot] || BOT_LVL[3];
   if (!a) return 260;
   if (a.t === 'draw') return 260 + rnd() * 180;
-  if (a.t === 'acc') return 400;
   if (a.t === 'say') return 300;
   return (650 + rnd() * 650) * L.think;
 }

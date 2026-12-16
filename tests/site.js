@@ -40,13 +40,17 @@ function serve(opt) {
 
 // открыть колоду учебными ответами
 // (вторая вкладка того же устройства открывается сама — ключ уже сохранён)
+// (ждём и конца экрана загрузки: он лежит поверх и принимает касания)
 async function unlock(page) {
   await page.waitForSelector('#lkA, #mSolo');
-  if (await page.$('#mSolo')) return;
-  await page.fill('#lkA', TEST_A[0]);
-  await page.fill('#lkB', TEST_A[1]);
-  await page.click('#lkGo');
-  await page.waitForSelector('#mSolo', { timeout: 20000 });
+  if (!(await page.$('#mSolo'))) {
+    await page.fill('#lkA', TEST_A[0]);
+    await page.fill('#lkB', TEST_A[1]);
+    await page.click('#lkGo');
+    await page.waitForSelector('#mSolo', { timeout: 20000 });
+  }
+  await magicGone(page);
 }
+const magicGone = (page) => page.waitForFunction(() => !document.querySelector('.magic'), null, { timeout: 20000 });
 
-module.exports = { ROOT, WORK, serve, unlock, TEST_A, ensureTestDeck };
+module.exports = { ROOT, WORK, serve, unlock, magicGone, TEST_A, ensureTestDeck };
