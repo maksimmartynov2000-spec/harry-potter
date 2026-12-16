@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-16·79c6166f">
+<meta name="app-build" content="2026-12-16·9b53f6be">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -138,10 +138,6 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .vw { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .vw-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
 .vw-img { max-width: 100%; max-height: 100%; height: auto; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transition: transform .18s ease-out; -webkit-touch-callout: none; }
-.vw-cap { flex: none; text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 64px; }
-.vw-cap b { font-family: var(--serif); font-size: 20px; color: #f1d58e; }
-.vw-cap span { font-size: 15px; color: #c9bea7; }
-.vw-cap i { font-style: normal; font-size: 13px; color: rgba(201, 190, 167, .7); font-variant-numeric: tabular-nums; }
 .vw-x { position: absolute; top: 0; right: 0; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #f2e8d2; font-size: 28px; line-height: 1; cursor: pointer; }
 .vw-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 64px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08); color: #f2e8d2; font-size: 34px; line-height: 1; cursor: pointer; }
 .vw-nav.prev { left: 0; } .vw-nav.next { right: 0; }
@@ -168,6 +164,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 /* ---------- стол ---------- */
 body.ingame { overflow: hidden; overscroll-behavior: none; background: #0b1410; }
 body.ingame #app { position: fixed; inset: 0; }
+body.ingame[data-felt=g] { background: #1e0608; } body.ingame[data-felt=s] { background: #050f09; } body.ingame[data-felt=r] { background: #080d22; } body.ingame[data-felt=h] { background: #1a1206; }
 .tbl { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #f1e7d0; font-family: var(--sans);
   --felt1: #1f4a35; --felt2: #0a1a12; --trim: #d6ad5b; }
 body[data-felt=g] .tbl { --felt1: #6a1a20; --felt2: #1e0608; --trim: #e0b25a; }
@@ -249,6 +246,7 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 /* ===================== загрузка: ночное небо, герб, золотое кольцо ===================== */
 .magic { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #f3e6c4;
   background: radial-gradient(120% 80% at 50% 38%, #1d2b52 0%, #111a35 42%, #070a16 100%); transition: opacity .6s ease, transform .6s ease; }
+html.magic-on, html.magic-on body { background: #080b18; }
 .magic.bye { opacity: 0; transform: scale(1.06); pointer-events: none; }
 .mg-sky, .mg-motes { position: absolute; inset: 0; pointer-events: none; }
 .mg-sky i { position: absolute; border-radius: 50%; background: #fff8e0; box-shadow: 0 0 6px rgba(255, 240, 200, .8); animation: mgTwinkle 3s ease-in-out infinite; }
@@ -1000,7 +998,7 @@ const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const FELTS = [
   ['gold', 'Золото'], ['g', 'Гриффиндор'], ['s', 'Слизерин'], ['r', 'Когтевран'], ['h', 'Пуффендуй'],
 ];
-const SET = Object.assign({ name: '', felt: 'gold', sound: true, sort: 'suit', opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
+const SET = Object.assign({ name: '', felt: 'gold', sound: true, opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
 function saveSettings() { store.set('settings', SET); }
 
 let toastTm = 0;
@@ -1358,6 +1356,8 @@ function magicHTML() {
   </div>`;
 }
 
+const magicOff = () => { if (!document.querySelector('.magic')) document.documentElement.classList.remove('magic-on'); };
+
 function magicStart(min) {
   min = magicMs(min == null ? MAGIC_MIN : min);
   const step = Math.max(1100, min / MAGIC_LINES.length);
@@ -1366,6 +1366,9 @@ function magicStart(min) {
   wrap.innerHTML = magicHTML();
   const el = wrap.firstElementChild;
   document.body.appendChild(el);
+  // фон страницы под заставкой — тоже ночной: на iPhone с экрана «Домой» слой во весь экран
+  // может не дотянуться до самого низа, и там проглядывала бы светлая страница
+  document.documentElement.classList.add('magic-on');
   const arc = $('#mgArc', el), tip = $('#mgTip', el), line = $('#mgLine', el), pct = $('#mgPct', el);
   const t0 = performance.now();
   let real = 0, shown = 0, ended = false, li = 0, lineAt = t0, raf = 0, resolveEnd = null;
@@ -1397,7 +1400,7 @@ function magicStart(min) {
     line.textContent = 'Колода готова';
     setTimeout(() => {
       el.classList.add('bye');
-      setTimeout(() => { el.remove(); if (resolveEnd) resolveEnd(); }, 620);
+      setTimeout(() => { el.remove(); magicOff(); if (resolveEnd) resolveEnd(); }, 620);
     }, 380);
   }
   raf = requestAnimationFrame(frame);
@@ -1406,7 +1409,7 @@ function magicStart(min) {
     set(p) { real = Math.max(real, Math.min(1, p)); },
     finish() { ended = true; real = 1; return new Promise((r) => { resolveEnd = r; }); },
     // убрать сразу (ошибка загрузки)
-    drop() { cancelAnimationFrame(raf); el.remove(); },
+    drop() { cancelAnimationFrame(raf); el.remove(); magicOff(); },
   };
 }
 
@@ -1529,7 +1532,7 @@ function sfx(name) {
 // Размеры считаются под экран: iPhone стоя и боком, iPad, Mac.
 
 const AR = 950 / 655;  // высота карты к ширине
-const R = { els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
+const R = { ord: null, els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // небольшой «живой» поворот карты на столе — по её id, чтобы не прыгал от перерисовки
@@ -1546,11 +1549,23 @@ function others(v) {
   for (let k = 1; k < n; k++) out.push((v.me + k) % n);
   return out;
 }
-function sortHand(h, ts, mode) {
-  const so = (c) => (suitOf(c) === ts ? 9 : SUITS.indexOf(suitOf(c)));
-  return h.slice().sort(mode === 'rank'
-    ? (a, b) => (suitOf(a) === ts) - (suitOf(b) === ts) || rankOf(a) - rankOf(b) || so(a) - so(b)
-    : (a, b) => so(a) - so(b) || rankOf(a) - rankOf(b));
+// порядок карт в руке — как разложил сам игрок (перетаскиванием внутри руки); новые карты встают справа.
+// Хранится на устройстве (hpd:hord) для этой партии; карта, которую забрали со стола, возвращается на своё место.
+function handOrder(v) {
+  const gid = v.size + '|' + v.trump;
+  let st = R.ord && R.ord.g === gid ? R.ord : store.get('hord', null);
+  if (!st || st.g !== gid || !Array.isArray(st.o)) st = { g: gid, o: [] };
+  let grew = false;
+  for (const c of v.hand) if (!st.o.includes(c)) { st.o.push(c); grew = true; }
+  R.ord = st;
+  if (grew) store.set('hord', st);
+  return st.o.filter((c) => v.hand.includes(c));
+}
+// новый порядок руки (список карт руки) — запомнить
+function setHandOrder(v, list) {
+  const st = R.ord;
+  st.o = list.concat(st.o.filter((c) => !list.includes(c)));
+  store.set('hord', st);
 }
 
 // ---------- раскладка ----------
@@ -1654,7 +1669,7 @@ function sceneOf(v, G) {
     }
   }
   // моя рука
-  const hand = sortHand(v.hand, v.ts, SET.sort);
+  const hand = handOrder(v);
   const hw = G.hw, n = hand.length;
   const avail = G.x1 - G.x0 - hw * 0.12 - 8;
   const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
@@ -1808,12 +1823,10 @@ function labels(v, G) {
   const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
   h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
     + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}`
-    + `<button type="button" class="ico" id="gSort" aria-label="Порядок карт в руке">${SET.sort === 'rank' ? 'по силе' : 'по мастям'}</button></span></div>`;
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}</span></div>`;
   el.innerHTML = h;
   const tk = $('#gTake');
   if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
-  $('#gSort').onclick = () => { SET.sort = SET.sort === 'rank' ? 'suit' : 'rank'; saveSettings(); renderGame(R.v, true); };
 }
 
 // зоны для перетаскивания — подсветка
@@ -1925,6 +1938,7 @@ window.addEventListener('resize', () => { if (App.screen === 'game' && R.v) { cl
 /* ===== js/52-input.js ===== */
 // ===================== СТОЛ: касания и перетаскивание =====================
 // Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
+// Карту можно передвинуть внутри руки — так игрок сам раскладывает руку (порядок запоминается, 50-table handOrder).
 // Касание карты в руке — выбрать её, потом касание стола или карты на столе; второе касание выбранной — на весь экран.
 // Долгое касание любой открытой карты — тоже на весь экран.
 // Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
@@ -2006,7 +2020,10 @@ function onMove(e) {
 function startDrag() {
   const v = R.v;
   if (GS.kind === 'hand') {
-    R.drag = { kind: 'hand', k: GS.k, els: [GS.el] };
+    // места карт в руке — для перестановки пальцем
+    const order = handOrder(v);
+    const slots = order.map((c) => { const o = R.els.get(c); return o ? Object.assign({}, o.spec, { y: o.spec.y + (c === R.sel ? o.spec.w * AR * 0.2 : 0) }) : null; });
+    R.drag = { kind: 'hand', k: GS.k, els: [GS.el], order, slots, pv: -1 };
     GS.el.classList.add('drag');
     if (R.sel && R.sel !== GS.k) R.sel = null;
   } else if (GS.kind === 'table') {
@@ -2038,6 +2055,12 @@ function targetAt(x, y) {
     }
     const mid = R.g.mid;
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
+    // внизу, у руки — переставить карту: встаёт на ближайшее место
+    if (y >= R.g.bar.y + 6 && d.slots && d.slots.length > 1 && d.slots.every(Boolean)) {
+      let best = 0, bd = Infinity;
+      d.slots.forEach((sl, i) => { const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
+      return { t: 'order', i: best, el: null };
+    }
     return null;
   }
   if (d.kind === 'table') {
@@ -2054,9 +2077,32 @@ function targetAt(x, y) {
 function hover(x, y) {
   const t = targetAt(x, y);
   const prev = R.drag.tgt;
-  if (prev && (!t || prev.el !== t.el)) prev.el.classList.remove('on');
-  if (t) t.el.classList.add('on');
+  if (prev && prev.el && (!t || prev.el !== t.el)) prev.el.classList.remove('on');
+  if (t && t.el) t.el.classList.add('on');
   R.drag.tgt = t;
+  if (R.drag.kind === 'hand') previewOrder(R.drag, t && t.t === 'order' ? t.i : -1);
+}
+// порядок руки, если отпустить карту на место i (-1 — как было)
+function orderWith(d, i) {
+  if (i < 0) return d.order.slice();
+  const list = d.order.filter((c) => c !== d.k);
+  list.splice(i, 0, d.k);
+  return list;
+}
+// пока карту тащат вдоль руки, остальные расступаются
+function previewOrder(d, i) {
+  if (!d.slots || d.pv === i) return;
+  d.pv = i;
+  orderWith(d, i).forEach((c, j) => {
+    const o = R.els.get(c);
+    if (c === d.k || !o || !d.slots[j]) return;
+    const ns = Object.assign({}, d.slots[j], { face: c });
+    if (ns.x === o.spec.x && ns.y === o.spec.y) return;
+    const prev = o.spec;
+    applySpec(o.el, ns);
+    flyFrom(o.el, prev, ns, false);
+    o.spec = ns;
+  });
 }
 
 function onUp(e) {
@@ -2080,8 +2126,9 @@ function endGesture() {
 }
 
 function snapBack(d) {
+  if (d.kind === 'hand') previewOrder(d, -1);
   R.drag = null;
-  if (d.tgt) d.tgt.el.classList.remove('on');
+  if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('on');
   for (const el of d.els) {
     const tr = el.style.translate;
     el.classList.remove('drag');
@@ -2099,7 +2146,7 @@ function flushPend() {
 function drop(x, y) {
   const d = R.drag, t = targetAt(x, y);
   if (!t) { snapBack(d); return; }
-  if (d.tgt) d.tgt.el.classList.remove('on');
+  if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('on');
   R.drag = null;
   for (const el of d.els) {
     el.classList.remove('drag');
@@ -2112,6 +2159,13 @@ function drop(x, y) {
     setTimeout(() => { if (el._drop && el.isConnected) { el._drop = null; snapEl(el); } }, 2600);
   }
   if (d.ghost) d.ghost.remove();
+  if (t.t === 'order') {
+    // карта встала на новое место в руке — запомнить порядок и дорисовать (она долетит от пальца)
+    setHandOrder(R.v, orderWith(d, t.i));
+    R.sel = null;
+    if (R.pend) flushPend(); else renderGame(R.v);
+    return;
+  }
   if (t.t === 'play') doAct({ t: 'play', c: d.k });
   else if (t.t === 'cover') doAct({ t: 'cover', c: d.k, on: t.on });
   else if (t.t === 'bito') doAct({ t: 'bito' });
@@ -2172,7 +2226,7 @@ function tablePop(v, k, pair, x, y) {
 // карта из руки — листать всю руку в том порядке, как она лежит; иначе — одна карта
 function zoomCard(c) {
   const v = R.v;
-  if (v && v.hand.includes(c)) { const h = sortHand(v.hand, v.ts, SET.sort); viewCards(h, h.indexOf(c)); return; }
+  if (v && v.hand.includes(c)) { const h = handOrder(v); viewCards(h, h.indexOf(c)); return; }
   viewCards([c], 0);
 }
 
@@ -2263,7 +2317,6 @@ App.update = () => {
 // showDeck() — экран «Колода» из меню: все карты по факультетам и рубашка.
 
 const cardTitle = (c) => { const t = c === 'back' ? 'Рубашка' : cardName(c); return t.charAt(0).toUpperCase() + t.slice(1); };
-const cardSub = (c) => (c === 'back' ? 'Колода Ярославы' : artName(c));
 
 function viewCards(list, i) {
   list = list.filter((c) => DECK.urls[c]);
@@ -2272,7 +2325,6 @@ function viewCards(list, i) {
   const many = list.length > 1;
   const s = openSheet(`<div class="vw${many ? ' many' : ''}">
     <div class="vw-stage" id="vwStage"><img class="vw-img" id="vwImg" alt="" draggable="false"></div>
-    <div class="vw-cap"><b id="vwName"></b><span id="vwSub"></span>${many ? '<i id="vwN"></i>' : ''}</div>
     ${many ? '<button type="button" class="vw-nav prev" id="vwPrev" aria-label="Предыдущая">‹</button><button type="button" class="vw-nav next" id="vwNext" aria-label="Следующая">›</button>' : ''}
     <button type="button" class="vw-x" data-close aria-label="Закрыть">×</button>
   </div>`, { cls: 'zoomsh', onClose: () => document.removeEventListener('keydown', onKey) });
@@ -2282,9 +2334,10 @@ function viewCards(list, i) {
     const c = list[i];
     img.src = srcOf(c);
     img.alt = cardTitle(c);
-    $('#vwName').textContent = cardTitle(c);
-    $('#vwSub').textContent = cardSub(c);
-    if (many) $('#vwN').textContent = `${i + 1} / ${list.length}`;
+    // без подписи (решение владельца): только картинка; номер — для проверок
+    img.dataset.c = c;
+    img.dataset.i = String(i + 1);
+    img.dataset.n = String(list.length);
   }
   function go(d) {
     if (!many) return;
@@ -2438,6 +2491,7 @@ function showRules(back) {
       <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть. Или коснитесь карты, потом стола.</p>
       <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту.</p>
       <p>Коснитесь выбранной карты ещё раз (или подержите любую открытую карту) — она откроется на весь экран. Листайте свайпом, закрыть — касанием. Всю колоду можно посмотреть в меню: «Колода».</p>
+      <p>Руку раскладывайте сами: потяните карту вдоль руки — остальные расступятся, отпустите на нужном месте. Новые карты встают справа.</p>
     </div>
   </div></div>`);
   onBack(el, back);

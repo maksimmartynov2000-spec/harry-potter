@@ -53,6 +53,8 @@ function magicHTML() {
   </div>`;
 }
 
+const magicOff = () => { if (!document.querySelector('.magic')) document.documentElement.classList.remove('magic-on'); };
+
 function magicStart(min) {
   min = magicMs(min == null ? MAGIC_MIN : min);
   const step = Math.max(1100, min / MAGIC_LINES.length);
@@ -61,6 +63,9 @@ function magicStart(min) {
   wrap.innerHTML = magicHTML();
   const el = wrap.firstElementChild;
   document.body.appendChild(el);
+  // фон страницы под заставкой — тоже ночной: на iPhone с экрана «Домой» слой во весь экран
+  // может не дотянуться до самого низа, и там проглядывала бы светлая страница
+  document.documentElement.classList.add('magic-on');
   const arc = $('#mgArc', el), tip = $('#mgTip', el), line = $('#mgLine', el), pct = $('#mgPct', el);
   const t0 = performance.now();
   let real = 0, shown = 0, ended = false, li = 0, lineAt = t0, raf = 0, resolveEnd = null;
@@ -92,7 +97,7 @@ function magicStart(min) {
     line.textContent = 'Колода готова';
     setTimeout(() => {
       el.classList.add('bye');
-      setTimeout(() => { el.remove(); if (resolveEnd) resolveEnd(); }, 620);
+      setTimeout(() => { el.remove(); magicOff(); if (resolveEnd) resolveEnd(); }, 620);
     }, 380);
   }
   raf = requestAnimationFrame(frame);
@@ -101,6 +106,6 @@ function magicStart(min) {
     set(p) { real = Math.max(real, Math.min(1, p)); },
     finish() { ended = true; real = 1; return new Promise((r) => { resolveEnd = r; }); },
     // убрать сразу (ошибка загрузки)
-    drop() { cancelAnimationFrame(raf); el.remove(); },
+    drop() { cancelAnimationFrame(raf); el.remove(); magicOff(); },
   };
 }
