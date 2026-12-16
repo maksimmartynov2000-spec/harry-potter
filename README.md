@@ -20,5 +20,5 @@
 ## Для разработки
 - `python3 tools/build.py` — собрать `index.html` из `src/`; `python3 tools/stamp.py` — метка версии.
 - `node tests/engine.js` — правила и боты; `node tools/check.js` — проверка в браузере (Playwright, учебная колода с ответами «Пушок» / «Садовая»).
-- Колода заново: `python3 tools/cards.py <папка img>` → `cards/` (в git не попадает), затем `HPD_A1=… HPD_A2=… node tools/encrypt.js` → `deck/`. Ответы — только в переменных среды этой команды.
+- Колода заново: `tools/upscale.py <папка img> .work/x2` (крупные карты нейросетью ×2), `python3 tools/cards.py <папка img> --x2 .work/x2` → `cards/` (в git не попадает), затем `HPD_A1=… HPD_A2=… node tools/encrypt.js --keep l` → `deck/` (тем же ключом). Ответы — только в переменных среды этой команды.
 - Подробно — `CLAUDE.md`.
