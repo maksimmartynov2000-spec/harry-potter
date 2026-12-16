@@ -215,6 +215,91 @@ async function dragTo(page, from, to, steps) {
   await sleep(450);
 }
 
+// карта на весь экран: целиком в любой ориентации; увеличение кнопками, двумя пальцами, двойным касанием, колёсиком
+async function viewer() {
+  console.log('Карта на весь экран и увеличение:');
+  const sizes = [['ipadpro11-land', 1194, 834], ['ipadpro11', 834, 1194], ['iphone15', 393, 852], ['iphone15-land', 852, 393], ['ipadmini-land', 1133, 744], ['macbook', 1512, 900, true]];
+  for (const [nm, w, h, mouse] of sizes) {
+    const { ctx, page, errs } = await open(w, h, { scheme: 'dark', mouse });
+    await unlock(page);
+    await page.evaluate(() => showDeck(showMenu));
+    await page.evaluate(() => viewCards(deckList(), deckList().indexOf('r12')));
+    await until(page, () => document.querySelector('#vwImg') && document.querySelector('#vwImg').complete && document.querySelector('#vwImg').getBoundingClientRect().height > 50);
+    await sleep(300);
+    const fitOk = await page.evaluate(() => {
+      const r = document.querySelector('#vwImg').getBoundingClientRect(), st = document.querySelector('#vwStage').getBoundingClientRect();
+      const inside = r.top >= st.top - 1 && r.bottom <= st.bottom + 1 && r.left >= st.left - 1 && r.right <= st.right + 1 && r.top >= 0 && r.bottom <= innerHeight;
+      const big = r.height >= st.height - 2 || r.width >= st.width - 2;
+      return inside && big ? '' : `карта ${Math.round(r.top)}…${Math.round(r.bottom)} при месте ${Math.round(st.top)}…${Math.round(st.bottom)}, экран ${innerHeight}`;
+    });
+    ok(!fitOk, `${nm}: карта видна целиком и занимает всё место ${fitOk}`);
+    await shot(page, `viewer-${nm}`);
+    const z = () => page.evaluate(() => +document.querySelector('#vwImg').dataset.z);
+    const hgt = () => page.evaluate(() => document.querySelector('#vwImg').getBoundingClientRect().height);
+    const h0 = await hgt();
+    await page.click('#vwIn');
+    await sleep(350);
+    ok(Math.abs((await z()) - 1.6) < 0.01 && Math.abs((await hgt()) / h0 - 1.6) < 0.05, `${nm}: «+» — крупнее`);
+    await page.click('#vwOut');
+    await sleep(350);
+    ok((await z()) === 1 && Math.abs((await hgt()) - h0) < 1, `${nm}: «−» — обратно целиком`);
+    if (nm === 'ipadpro11-land' || nm === 'iphone15') {
+      const cdp = await ctx.newCDPSession(page);
+      const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
+      const c = await center(page, '#vwStage');
+      // два пальца разводим: в 3 раза
+      await T('touchStart', [{ x: c.x - 50, y: c.y }, { x: c.x + 50, y: c.y }]);
+      for (let k = 1; k <= 10; k++) await T('touchMove', [{ x: c.x - 50 - 10 * k, y: c.y }, { x: c.x + 50 + 10 * k, y: c.y }]);
+      await T('touchEnd', []);
+      await sleep(200);
+      ok(Math.abs((await z()) - 3) < 0.15, `${nm}: двумя пальцами — крупнее (${await z()})`);
+      await shot(page, `viewer-${nm}-pinch`);
+      // одним пальцем двигаем увеличенную карту; листать при этом нельзя
+      const card0 = await page.evaluate(() => document.querySelector('#vwImg').dataset.c);
+      const l0 = await page.evaluate(() => document.querySelector('#vwImg').getBoundingClientRect().left);
+      await T('touchStart', [{ x: c.x, y: c.y }]);
+      for (let k = 1; k <= 8; k++) await T('touchMove', [{ x: c.x + 20 * k, y: c.y + 5 * k }]);
+      await T('touchEnd', []);
+      await sleep(200);
+      const l1 = await page.evaluate(() => document.querySelector('#vwImg').getBoundingClientRect().left);
+      ok(l1 > l0 + 20 && (await page.evaluate(() => document.querySelector('#vwImg').dataset.c)) === card0, `${nm}: увеличенную карту двигаю пальцем, она не листается`);
+      // край карты не уезжает внутрь экрана
+      for (let k = 1; k <= 20; k++) { await T(k === 1 ? 'touchStart' : 'touchMove', [{ x: c.x + 40 * k, y: c.y }]); }
+      await T('touchEnd', []);
+      await sleep(200);
+      ok(await page.evaluate(() => document.querySelector('#vwImg').getBoundingClientRect().left <= document.querySelector('#vwStage').getBoundingClientRect().left + 1), `${nm}: карту нельзя утащить за край`);
+      // двойное касание: обратно целиком; ещё раз — крупно
+      const dbl = async () => { for (let k = 0; k < 2; k++) { await T('touchStart', [{ x: c.x, y: c.y }]); await T('touchEnd', []); await sleep(90); } await sleep(250); };
+      await dbl();
+      ok((await z()) === 1, `${nm}: двойное касание — снова целиком`);
+      ok(sheetOpenNow(await page.evaluate(() => sheetOpen())), `${nm}: двойное касание не закрывает`);
+      await dbl();
+      ok(Math.abs((await z()) - 2.5) < 0.01, `${nm}: двойное касание — крупно`);
+      await page.click('#vwOut'); await page.click('#vwOut');
+      await sleep(300);
+      // листать свайпом — снова можно
+      await T('touchStart', [{ x: c.x + 80, y: c.y }]);
+      for (let k = 1; k <= 6; k++) await T('touchMove', [{ x: c.x + 80 - 30 * k, y: c.y }]);
+      await T('touchEnd', []);
+      await sleep(400);
+      ok((await page.evaluate(() => document.querySelector('#vwImg').dataset.c)) !== card0, `${nm}: целую карту — свайп листает`);
+    }
+    if (nm === 'macbook') {
+      await page.evaluate(() => { const st = document.querySelector('#vwStage'), r = st.getBoundingClientRect(); st.dispatchEvent(new WheelEvent('wheel', { deltaY: -60, ctrlKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true })); });
+      ok((await z()) > 1.5, `${nm}: жест трекпада — крупнее`);
+      await page.keyboard.press('0');
+      ok((await z()) === 1, `${nm}: клавиша 0 — целиком`);
+      await page.keyboard.press('+');
+      ok((await z()) > 1.5, `${nm}: клавиша «+» — крупнее`);
+    }
+    await page.keyboard.press('Escape');
+    ok(await until(page, () => !sheetOpen()), `${nm}: Esc — закрыть`);
+    ok(!errs.length, `${nm}: без ошибок JS ${errs.join('; ')}`);
+    await ctx.close();
+  }
+}
+const sheetOpenNow = (x) => x === true;
+
 async function play() {
   console.log('Партия руками (iPhone 15, мышью и касаниями):');
   const { ctx, page, errs } = await open(393, 852, { mouse: true });
@@ -542,6 +627,7 @@ async function selfUpdate() {
   try {
     await lockTest();
     await views();
+    await viewer();
     await play();
     if (!QUICK) await wholeGame();
     await net();
