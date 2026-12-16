@@ -1,6 +1,7 @@
 // ===================== СТОЛ: касания и перетаскивание =====================
 // Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
-// Касание карты в руке — выбрать её, потом касание стола или карты на столе. Долгое касание любой открытой карты — крупно.
+// Касание карты в руке — выбрать её, потом касание стола или карты на столе; второе касание выбранной — на весь экран.
+// Долгое касание любой открытой карты — тоже на весь экран.
 // Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
 // Ход не по правилам не проходит: карта возвращается, сверху — короткая причина.
 
@@ -47,6 +48,12 @@ function onDown(e) {
   if (cel) {
     GS.k = cel.dataset.k; GS.el = cel; GS.kind = cardKind(v, GS.k);
     if (GS.kind === 'opp') { GS.kind = 'seat'; GS.p = +GS.k.slice(1, GS.k.indexOf('-')); }
+    // карта ещё летит из колоды в руку: быстрые касания колоды должны брать карты, а не выбирать летящую
+    if (GS.kind === 'hand' && cel._flyUntil > performance.now()) {
+      const d = R.g && R.g.deck, dw = R.g && R.g.dw;
+      if (d && v.deck > 0 && inRect(e.clientX, e.clientY, { left: d.x, top: d.y, right: d.x + dw, bottom: d.y + dw * AR }, 8)) { GS.kind = 'deck'; GS.k = 'dk0'; }
+      else GS.kind = 'bg';
+    }
   } else if (seat) { GS.kind = 'seat'; GS.p = +seat.dataset.p; }
   else GS.kind = 'bg';
   const face = GS.kind === 'hand' || GS.kind === 'table' || GS.kind === 'trump' || (GS.kind === 'deck' && GS.k === v.trump);
@@ -198,7 +205,9 @@ function tap(g, x, y) {
   const v = R.v;
   if (v.phase !== 'play') return;
   if (g.kind === 'hand') {
-    R.sel = R.sel === g.k ? null : g.k;
+    // второе касание выбранной карты — на весь экран
+    if (R.sel === g.k) { zoomCard(g.k); return; }
+    R.sel = g.k;
     sfx('pick');
     renderGame(v);
     return;
@@ -235,10 +244,9 @@ function tablePop(v, k, pair, x, y) {
 }
 
 // ---------- крупный просмотр ----------
+// карта из руки — листать всю руку в том порядке, как она лежит; иначе — одна карта
 function zoomCard(c) {
-  if (!c || !DECK.urls[c]) return;
-  const src = DECK.big[c] || cardSrc(c);
-  const s = openSheet(`<div class="zoom"><img id="zmImg" src="${src}" alt="${esc(cardName(c))}"><p><b>${esc(cardName(c))}</b><span>${esc(artName(c))}</span></p></div>`, { cls: 'zoomsh' });
-  s.el.addEventListener('click', () => s.close());
-  if (!DECK.big[c]) deckBig().then(() => { const im = $('#zmImg'); if (im && DECK.big[c]) im.src = DECK.big[c]; });
+  const v = R.v;
+  if (v && v.hand.includes(c)) { const h = sortHand(v.hand, v.ts, SET.sort); viewCards(h, h.indexOf(c)); return; }
+  viewCards([c], 0);
 }

@@ -109,6 +109,22 @@ async function lockTest() {
   ok(dt >= 3000 && dt < 9000, `загрузка — несколько секунд (${(dt / 1000).toFixed(1)} с)`);
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
+  // вся колода из меню
+  await page.click('#mDeck');
+  ok(await until(page, () => App.screen === 'deck' && document.querySelectorAll('.dk-card').length === 53), 'меню → «Колода»: 52 карты и рубашка');
+  await sleep(300);
+  await shot(page, 'deck');
+  await page.click('.dk-card[data-c="s12"]');
+  ok(await until(page, () => document.querySelector('#vwName') && document.querySelector('#vwName').textContent === cardTitle('s12')), 'касание карты — она на весь экран');
+  ok(await until(page, () => DECK.big.s12 && document.querySelector('#vwImg').src === DECK.big.s12, null, 8000), 'подгрузилась крупная картинка');
+  await page.keyboard.press('ArrowRight');
+  ok(await page.evaluate(() => document.querySelector('#vwName').textContent === cardTitle('s13')), 'стрелка — следующая карта');
+  await sleep(450);
+  await shot(page, 'deck-view');
+  await page.keyboard.press('Escape');
+  ok(await until(page, () => !sheetOpen()), 'Esc — закрыть');
+  await page.click('[data-back]');
+  ok(await until(page, () => App.screen === 'menu'), 'назад — в меню');
   ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
   await ctx.close();
 }
@@ -126,7 +142,7 @@ async function views() {
         ok(!(await page.evaluate(layoutProblems)).length, `${nm} ${scheme}: меню ${(await page.evaluate(layoutProblems)).join(', ')}`);
       }
       if (nm === 'iphone15' || nm === 'ipadpro11') {
-        for (const [btn, name] of [['#mRules', 'rules'], ['#mSet', 'settings']]) {
+        for (const [btn, name] of [['#mDeck', 'deck'], ['#mRules', 'rules'], ['#mSet', 'settings']]) {
           await page.click(btn);
           await sleep(150);
           await shot(page, `${nm}-${scheme}-${name}`);
@@ -241,6 +257,21 @@ async function play() {
   await page.mouse.click(c2.x, c2.y);
   await sleep(200);
   ok(await page.evaluate((c) => R.sel === c, myFirst), 'касание карты — выбрана');
+  // второе касание выбранной — на весь экран, листается по руке
+  const c3 = await handPt(page, myFirst);
+  await page.mouse.click(c3.x, c3.y);
+  ok(await until(page, () => !!document.querySelector('.zoomsh #vwImg')), 'второе касание — карта на весь экран');
+  ok(await page.evaluate((c) => document.querySelector('#vwName').textContent === cardTitle(c) && /\/ 6$/.test(document.querySelector('#vwN').textContent), myFirst), 'на экране — эта карта, листать можно по всей руке');
+  await sleep(300);
+  await shot(page, 'play-view');
+  const n1 = await page.textContent('#vwName');
+  const st0 = await center(page, '#vwStage');
+  await page.mouse.move(st0.x + 80, st0.y); await page.mouse.down(); await page.mouse.move(st0.x - 60, st0.y, { steps: 6 }); await page.mouse.up();
+  await sleep(300);
+  ok((await page.textContent('#vwName')) !== n1 && /^2 \//.test(await page.textContent('#vwN')), 'свайп — следующая карта');
+  await page.mouse.click(st0.x, st0.y);
+  ok(await until(page, () => !sheetOpen()), 'касание — закрыть');
+  ok(await page.evaluate((c) => R.sel === c, myFirst), 'карта по-прежнему выбрана');
   await page.mouse.click(196, 460);
   await sleep(400);
   ok(await page.evaluate(() => App.ctrl.G.table.length === 1), 'потом касание стола — ход');
