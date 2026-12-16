@@ -8,9 +8,12 @@
   'use strict';
   const BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
   window.__BUILD = BUILD;
+  // номер версии для людей: «Версия 8»; растёт на 1 с каждым выпуском
+  const VER = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+  window.__VER = VER;
   const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol);
   const UPD_KEY = 'hpd:upd';
-  let updNew = null, updAt = 0, updBusy = false, updGoing = false;
+  let updNew = null, updVer = '', updAt = 0, updBusy = false, updGoing = false;
 
   // «занят»: идёт партия или бой, открыто окно, курсор в поле ввода
   window.appBusy = () => App.screen === 'game' || App.screen === 'lobby' || App.screen === 'lock' || sheetOpen() || !!App.ctrl;
@@ -37,12 +40,13 @@
           const x = await rd.read();
           if (x.done) break;
           txt += dec.decode(x.value, { stream: true });
-          if (/name="app-build" content="[^"]*"/.test(txt)) break;
+          if (/name="app-version" content="[^"]*"/.test(txt)) break;   // идёт сразу за app-build
         }
         try { rd.cancel(); } catch (e) { /* уже закрыт */ }
       } else txt = (await r.text()).slice(0, 16384);
       const m = (r.ok || r.status === 206) && txt.match(/name="app-build" content="([^"]+)"/);
-      if (m && m[1] !== BUILD && m[1] !== 'dev') { found = updNew = m[1]; updTick(); }
+      const v = txt.match(/name="app-version" content="([^"]+)"/);
+      if (m && m[1] !== BUILD && m[1] !== 'dev') { found = updNew = m[1]; updVer = v ? v[1] : ''; updTick(); }
     } catch (e) { /* нет связи — проверим в следующий раз */ }
     clearTimeout(tm); updBusy = false;
     return found;
@@ -71,7 +75,7 @@
     el = document.createElement('div');
     el.id = 'updbar';
     el.setAttribute('role', 'status');
-    el.innerHTML = '<span><b>Вышла новая версия</b><small>Партия сохранится</small></span><button type="button" class="btn" data-upd="go">Обновить</button><button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
+    el.innerHTML = '<span><b>' + (updVer ? 'Вышла версия\u00a0' + esc(updVer) : 'Вышла новая версия') + '</b><small>Партия сохранится</small></span><button type="button" class="btn" data-upd="go">Обновить</button><button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-upd]');
       if (!b) return;
@@ -80,7 +84,7 @@
     document.body.appendChild(el);
   }
   window.__upd = {
-    get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; },
+    get build() { return BUILD; }, get ver() { return VER; }, get on() { return UPD_ON; }, get found() { return updNew; },
     check: () => updCheck(true), busy: isBusy,
     async manual() {
       if (!UPD_ON) { toast('Проверка работает только на сайте'); return; }
@@ -92,7 +96,7 @@
 
   if (UPD_ON) {
     const was = updGet();
-    if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast('Приложение обновлено'), 500); }
+    if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 500); }
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);

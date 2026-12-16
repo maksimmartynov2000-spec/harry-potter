@@ -13,8 +13,8 @@ const QUICK = process.argv.includes('quick');
 const OUT = path.join(WORK, 'check');
 fs.mkdirSync(OUT, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-let BUILD = '2026-01-01·aaaaaaaa';
-const html = () => SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + BUILD);
+let BUILD = '2026-01-01·aaaaaaaa', VER = '';   // VER пустой — номер версии как в сборке
+const html = () => { const s = SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + BUILD); return VER ? s.replace(/(name="app-version" content=")[^"]*/, '$1' + VER) : s; };
 
 let fails = 0;
 const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); if (!cond) fails++; };
@@ -483,8 +483,10 @@ async function wholeGame() {
     ok(over && !bad, `${nm}: партия доиграна до конца ${bad}`);
     ok(await page.isVisible('#endov'), `${nm}: итог партии на экране`);
     await shot(page, `${nm}-over`);
+    const seed0 = await page.evaluate(() => App.ctrl.G.seed);
     await page.click('#eoAgain');
-    ok(await until(page, () => App.ctrl.G.phase === 'play' && App.ctrl.G.deck.length === App.ctrl.G.size && !document.querySelector('#endov:not([hidden])')), `${nm}: «Ещё партия» — новая колода`);
+    // новая партия: другое зерно, бито пусто, карты целы (бот может сразу начать раздачу — колоду целиком не ждём)
+    ok(await until(page, (sd) => { const G = App.ctrl.G; return G.phase === 'play' && G.seed !== sd && !G.disc.length && G.bitos === 0 && G.deck.length + G.table.reduce((n, t) => n + 1 + (t.d ? 1 : 0), 0) + G.players.reduce((n, p) => n + p.hand.length, 0) === G.size && !document.querySelector('#endov:not([hidden])'); }, seed0), `${nm}: «Ещё партия» — новая колода`);
     ok(!errs.length, `${nm}: без ошибок JS ${errs.join('; ')}`);
     await ctx.close();
   }
@@ -592,22 +594,28 @@ async function wifi() {
 // ---------- самообновление и без интернета ----------
 async function selfUpdate() {
   console.log('Самообновление и работа без интернета:');
-  BUILD = '2026-01-01·aaaaaaaa';
+  BUILD = '2026-01-01·aaaaaaaa'; VER = '';
   const { ctx, page, errs } = await open(393, 852, { sw: true });
   await unlock(page);
   await sleep(1800);
   ok(await page.evaluate(() => window.__upd.on && window.__upd.found === null), 'та же сборка — ничего не происходит');
-  BUILD = '2026-01-02·bbbbbbbb';
+  const v0 = +(await page.evaluate(() => window.__upd.ver));
+  ok(v0 >= 1 && Number.isInteger(v0), `номер версии — целое число (${v0})`);
+  await page.evaluate(() => showSettings(showMenu));
+  ok(await page.textContent('#stVer') === 'Версия ' + v0, `в настройках — «Версия ${v0}»`);
+  await page.evaluate(() => showMenu());
+  BUILD = '2026-01-02·bbbbbbbb'; VER = String(v0 + 1);
   await page.evaluate(() => window.__upd.check());
   ok(await until(page, () => window.__upd && window.__upd.build === '2026-01-02·bbbbbbbb' && App.screen === 'menu', null, 10000), 'новая сборка, в меню — обновилось само');
+  ok(await page.evaluate(() => window.__upd.ver) === String(v0 + 1), `номер версии после обновления — ${v0 + 1}`);
   await newSolo(page, 1, 36);
   await page.evaluate(() => { clearInterval(App.ctrl.loop); doAct({ t: 'draw' }); });
   const hand = await page.evaluate(() => App.ctrl.G.players[0].hand.join());
-  BUILD = '2026-01-03·cccccccc';
+  BUILD = '2026-01-03·cccccccc'; VER = String(v0 + 2);
   await page.evaluate(() => window.__upd.check());
   await sleep(700);
   ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'идёт партия — не перезагрузилось');
-  ok(await page.isVisible('#updbar'), 'плашка «Обновить»');
+  ok(await page.isVisible('#updbar') && (await page.textContent('#updbar b')) === 'Вышла версия\u00a0' + (v0 + 2), 'плашка «Обновить» с номером версии');
   await shot(page, 'updbar');
   await page.click('#updbar [data-upd="go"]');
   ok(await until(page, (h) => window.__upd && window.__upd.build === '2026-01-03·cccccccc' && App.screen === 'game' && App.ctrl.G.players[0].hand.join() === h, hand, 12000), '«Обновить» — обновилось, партия на месте');
