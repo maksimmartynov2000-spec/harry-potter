@@ -121,7 +121,7 @@
   }).catch(() => splash(route));
   // колода ещё не открыта на этом устройстве: короткая заставка, под ней — вопросы
   function splash(next) {
-    const m = magicStart(2600);
+    const m = magicStart(MAGIC_SPLASH);
     showLock(next);
     m.finish();
   }

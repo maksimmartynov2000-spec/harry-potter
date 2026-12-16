@@ -1,14 +1,20 @@
 // ===================== ЗАГРУЗКА: ночное небо, герб и золотое кольцо =====================
 // Показывается при каждом запуске. Пока колода расшифровывается и раскладывается, кольцо вокруг герба наполняется золотом,
-// на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс, чтобы успеть рассмотреть.
+// на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс (решение владельца: 18 с — в 5 раз дольше первой версии).
+// Проверки (tools/check.js) укорачивают загрузку ключом hpd:magicms в localStorage, чтобы не ждать на каждом экране.
 // magicStart(min) → { set(доля 0…1), finish() → Promise, когда экран погас }.
 
-const MAGIC_MIN = 3600;
+const MAGIC_MIN = 18000, MAGIC_SPLASH = 13000;
+const magicMs = (ms) => { const t = +store.get('magicms', 0); return t > 0 ? t : ms; };
 const MAGIC_LINES = [
   'Зажигаем свечи в Большом зале…',
   'Совы несут колоду…',
   'Распределяющая шляпа раздаёт масти…',
+  'Полируем кубок факультетов…',
+  'Разжигаем камин в гостиной…',
+  'Пуффендуй заваривает чай…',
   'Перемешиваем карты…',
+  'Расставляем кресла вокруг стола…',
   'Накрываем стол зелёным сукном…',
 ];
 const MAGIC_R = 92, MAGIC_LEN = 2 * Math.PI * MAGIC_R;
@@ -48,7 +54,8 @@ function magicHTML() {
 }
 
 function magicStart(min) {
-  min = min == null ? MAGIC_MIN : min;
+  min = magicMs(min == null ? MAGIC_MIN : min);
+  const step = Math.max(1100, min / MAGIC_LINES.length);
   document.querySelectorAll('.magic').forEach((x) => x.remove());
   const wrap = document.createElement('div');
   wrap.innerHTML = magicHTML();
@@ -70,7 +77,7 @@ function magicStart(min) {
     const p = Math.round(shown * 100);
     pct.textContent = p + ' %';
     el.setAttribute('aria-valuenow', String(p));
-    if (now - lineAt > 1100 && li < MAGIC_LINES.length - 1 && shown < 0.98) {
+    if (now - lineAt > step && li < MAGIC_LINES.length - 1 && shown < 0.98) {
       lineAt = now;
       li++;
       line.classList.add('out');

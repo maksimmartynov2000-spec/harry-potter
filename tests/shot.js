@@ -11,6 +11,7 @@ const { serve, unlock, WORK } = require('./site');
   const S = await serve();
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, colorScheme: args.includes('dark') ? 'dark' : 'light', hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('hpd:magicms', '800'); } catch (e) { /* нет хранилища */ } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('JS:', e.message));
   await page.goto(S.url);
