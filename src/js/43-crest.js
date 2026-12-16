@@ -58,6 +58,8 @@ function crestShield(id) {
 }
 
 // лента с девизом (viewBox 240×64): посередине дуга, по краям — концы с вырезом, загнутые назад
+// размер букв — чтобы девиз любой длины уместился на ленте (дуга около 200 единиц)
+const crestFont = (t) => Math.min(11, 160 / (t.length * 0.73)).toFixed(1);
 function crestRibbon(id) {
   return `<svg class="hc-rib" viewBox="0 0 240 64" aria-hidden="true"><defs>
     <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c2430"/><stop offset="1" stop-color="#55101a"/></linearGradient>
@@ -68,7 +70,7 @@ function crestRibbon(id) {
     <path d="M202 22l34 4-13 13 12 15-37-5z" fill="url(#${id}t)" stroke="#d6ae55" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M30 38l12 9V37zM210 38l-12 9V37z" fill="#2a060b"/>
     <path d="M30 12Q120 37 210 12V39Q120 64 30 39z" fill="url(#${id}r)" stroke="url(#${id}b)" stroke-width="1.6" stroke-linejoin="round"/>
-    <text font-family="Georgia, 'Times New Roman', serif" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="url(#${id}b)"><textPath href="#${id}p" startOffset="50%" text-anchor="middle" dominant-baseline="middle">${CREST_MOTTO}</textPath></text>
+    <text font-family="Georgia, 'Times New Roman', serif" font-size="${crestFont(CREST_MOTTO)}" font-weight="700" letter-spacing="1" fill="url(#${id}b)"><textPath href="#${id}p" startOffset="50%" text-anchor="middle" dominant-baseline="middle">${CREST_MOTTO}</textPath></text>
   </svg>`;
 }
 
