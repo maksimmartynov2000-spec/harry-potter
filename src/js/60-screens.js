@@ -18,13 +18,14 @@ function showMenu() {
       <button class="btn sec" id="mWifi">По Wi‑Fi</button>
       <button class="btn sec" id="mInet">По интернету</button>
     </div>
-    <div class="links"><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
+    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
   </div></div>`);
   if ($('#mCont')) $('#mCont').onclick = () => { if (!resumeSolo()) showMenu(); };
   if ($('#mNet')) $('#mNet').onclick = () => netResume();
   $('#mSolo').onclick = () => (canSolo ? confirmSheet('Новая партия?', 'Начатая партия с ботами пропадёт.', 'Новая партия', showNewSolo) : showNewSolo());
   $('#mWifi').onclick = () => netMenu('wifi');
   $('#mInet').onclick = () => netMenu('mqtt');
+  $('#mDeck').onclick = () => showDeck(showMenu);
   $('#mRules').onclick = () => showRules(showMenu);
   $('#mSet').onclick = () => showSettings(showMenu);
   void el;
@@ -76,7 +77,8 @@ function showRules(back) {
       <p>Бито объявляет тот, кто ходил, или сосед, который подкидывал. Отбивающийся — только когда подкидывать больше некуда.</p>
       <h2>Управление</h2>
       <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть. Или коснитесь карты, потом стола.</p>
-      <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту. Долгое касание — карта крупно.</p>
+      <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту.</p>
+      <p>Коснитесь выбранной карты ещё раз (или подержите любую открытую карту) — она откроется на весь экран. Листайте свайпом, закрыть — касанием. Всю колоду можно посмотреть в меню: «Колода».</p>
     </div>
   </div></div>`);
   onBack(el, back);

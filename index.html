@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-16·8818e081">
+<meta name="app-build" content="2026-12-16·4b5887d7">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -120,11 +120,26 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .sheet .acts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 .sheet .mbtns { margin-top: 14px; }
 .sheet.zoomsh { top: 0; bottom: 0; left: 0; transform: none; width: 100%; max-height: none; border-radius: 0; background: rgba(6, 9, 8, .94); color: #f2e8d2; display: grid; place-items: center; padding: calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px); }
-.zoom { display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; justify-content: center; }
-.zoom img { max-height: calc(100dvh - var(--sat) - var(--sab) - 90px); max-width: 100%; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
-.zoom p { margin: 0; text-align: center; display: flex; flex-direction: column; }
-.zoom p b { font-family: var(--serif); font-size: 20px; color: #f1d58e; }
-.zoom p span { font-size: 15px; color: #c9bea7; }
+.vw { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.vw-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.vw-img { max-width: 100%; max-height: 100%; height: auto; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transition: transform .18s ease-out; -webkit-touch-callout: none; }
+.vw-cap { flex: none; text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 64px; }
+.vw-cap b { font-family: var(--serif); font-size: 20px; color: #f1d58e; }
+.vw-cap span { font-size: 15px; color: #c9bea7; }
+.vw-cap i { font-style: normal; font-size: 13px; color: rgba(201, 190, 167, .7); font-variant-numeric: tabular-nums; }
+.vw-x { position: absolute; top: 0; right: 0; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #f2e8d2; font-size: 28px; line-height: 1; cursor: pointer; }
+.vw-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 64px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08); color: #f2e8d2; font-size: 34px; line-height: 1; cursor: pointer; }
+.vw-nav.prev { left: 0; } .vw-nav.next { right: 0; }
+@media (hover: none) and (max-width: 700px) { .vw-nav { display: none; } }
+/* экран «Колода» */
+.wrap.wide { max-width: 1100px; }
+.dk-sec h2 { display: flex; align-items: center; gap: 10px; font-size: 21px; margin: 18px 0 10px; }
+.dk-sec h2 i { width: 14px; height: 14px; border-radius: 4px; background: var(--sc, var(--gold)); box-shadow: inset 0 0 0 1.5px rgba(214, 173, 91, .8); }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .dk-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; } }
+.dk-card { border: 0; padding: 0; background: none; cursor: pointer; aspect-ratio: 655 / 950; border-radius: 6% / 4.2%; overflow: hidden; box-shadow: 0 3px 10px rgba(0, 0, 0, .25); transition: transform .15s; }
+.dk-card:active { transform: scale(.96); }
+.dk-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toast { position: fixed; left: 50%; top: calc(var(--sat) + 12px); transform: translateX(-50%); z-index: 1000; background: rgba(20, 18, 14, .92); color: #f6ecd8; padding: 10px 16px; border-radius: 14px; font-size: 15px; max-width: calc(100% - 32px); text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); pointer-events: none; }
 
 /* плашка обновления */
@@ -1589,6 +1604,8 @@ function flyFrom(el, a, b, flip, delay) {
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
   const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
   el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
+  // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
+  if (Math.hypot(dx, dy) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
   if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
 }
 // улетает и исчезает
@@ -1811,7 +1828,8 @@ window.addEventListener('resize', () => { if (App.screen === 'game' && R.v) { cl
 /* ===== js/52-input.js ===== */
 // ===================== СТОЛ: касания и перетаскивание =====================
 // Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
-// Касание карты в руке — выбрать её, потом касание стола или карты на столе. Долгое касание любой открытой карты — крупно.
+// Касание карты в руке — выбрать её, потом касание стола или карты на столе; второе касание выбранной — на весь экран.
+// Долгое касание любой открытой карты — тоже на весь экран.
 // Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
 // Ход не по правилам не проходит: карта возвращается, сверху — короткая причина.
 
@@ -1858,6 +1876,12 @@ function onDown(e) {
   if (cel) {
     GS.k = cel.dataset.k; GS.el = cel; GS.kind = cardKind(v, GS.k);
     if (GS.kind === 'opp') { GS.kind = 'seat'; GS.p = +GS.k.slice(1, GS.k.indexOf('-')); }
+    // карта ещё летит из колоды в руку: быстрые касания колоды должны брать карты, а не выбирать летящую
+    if (GS.kind === 'hand' && cel._flyUntil > performance.now()) {
+      const d = R.g && R.g.deck, dw = R.g && R.g.dw;
+      if (d && v.deck > 0 && inRect(e.clientX, e.clientY, { left: d.x, top: d.y, right: d.x + dw, bottom: d.y + dw * AR }, 8)) { GS.kind = 'deck'; GS.k = 'dk0'; }
+      else GS.kind = 'bg';
+    }
   } else if (seat) { GS.kind = 'seat'; GS.p = +seat.dataset.p; }
   else GS.kind = 'bg';
   const face = GS.kind === 'hand' || GS.kind === 'table' || GS.kind === 'trump' || (GS.kind === 'deck' && GS.k === v.trump);
@@ -2009,7 +2033,9 @@ function tap(g, x, y) {
   const v = R.v;
   if (v.phase !== 'play') return;
   if (g.kind === 'hand') {
-    R.sel = R.sel === g.k ? null : g.k;
+    // второе касание выбранной карты — на весь экран
+    if (R.sel === g.k) { zoomCard(g.k); return; }
+    R.sel = g.k;
     sfx('pick');
     renderGame(v);
     return;
@@ -2046,12 +2072,11 @@ function tablePop(v, k, pair, x, y) {
 }
 
 // ---------- крупный просмотр ----------
+// карта из руки — листать всю руку в том порядке, как она лежит; иначе — одна карта
 function zoomCard(c) {
-  if (!c || !DECK.urls[c]) return;
-  const src = DECK.big[c] || cardSrc(c);
-  const s = openSheet(`<div class="zoom"><img id="zmImg" src="${src}" alt="${esc(cardName(c))}"><p><b>${esc(cardName(c))}</b><span>${esc(artName(c))}</span></p></div>`, { cls: 'zoomsh' });
-  s.el.addEventListener('click', () => s.close());
-  if (!DECK.big[c]) deckBig().then(() => { const im = $('#zmImg'); if (im && DECK.big[c]) im.src = DECK.big[c]; });
+  const v = R.v;
+  if (v && v.hand.includes(c)) { const h = sortHand(v.hand, v.ts, SET.sort); viewCards(h, h.indexOf(c)); return; }
+  viewCards([c], 0);
 }
 
 /* ===== js/55-ctrl.js ===== */
@@ -2134,6 +2159,106 @@ App.update = () => {
   renderGame(v);
 };
 
+/* ===== js/57-viewer.js ===== */
+// ===================== КАРТА НА ВЕСЬ ЭКРАН И ВСЯ КОЛОДА =====================
+// viewCards(список, номер) — карта крупно на тёмном фоне; листать — свайпом, стрелками на экране или клавишами,
+// закрыть — касанием, крестиком или Esc. Сначала показывается обычная картинка, крупная подменяет её, когда загрузится.
+// showDeck() — экран «Колода» из меню: все карты по факультетам и рубашка.
+
+const cardTitle = (c) => { const t = c === 'back' ? 'Рубашка' : cardName(c); return t.charAt(0).toUpperCase() + t.slice(1); };
+const cardSub = (c) => (c === 'back' ? 'Колода Ярославы' : artName(c));
+
+function viewCards(list, i) {
+  list = list.filter((c) => DECK.urls[c]);
+  if (!list.length) return;
+  i = Math.max(0, Math.min(list.length - 1, i | 0));
+  const many = list.length > 1;
+  const s = openSheet(`<div class="vw${many ? ' many' : ''}">
+    <div class="vw-stage" id="vwStage"><img class="vw-img" id="vwImg" alt="" draggable="false"></div>
+    <div class="vw-cap"><b id="vwName"></b><span id="vwSub"></span>${many ? '<i id="vwN"></i>' : ''}</div>
+    ${many ? '<button type="button" class="vw-nav prev" id="vwPrev" aria-label="Предыдущая">‹</button><button type="button" class="vw-nav next" id="vwNext" aria-label="Следующая">›</button>' : ''}
+    <button type="button" class="vw-x" data-close aria-label="Закрыть">×</button>
+  </div>`, { cls: 'zoomsh', onClose: () => document.removeEventListener('keydown', onKey) });
+  const img = $('#vwImg'), stage = $('#vwStage');
+  const srcOf = (c) => DECK.big[c] || cardSrc(c);
+  function paint() {
+    const c = list[i];
+    img.src = srcOf(c);
+    img.alt = cardTitle(c);
+    $('#vwName').textContent = cardTitle(c);
+    $('#vwSub').textContent = cardSub(c);
+    if (many) $('#vwN').textContent = `${i + 1} / ${list.length}`;
+  }
+  function go(d) {
+    if (!many) return;
+    const n = (i + d + list.length) % list.length;
+    const from = d > 0 ? 1 : -1;
+    i = n;
+    paint();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      img.animate([{ transform: `translateX(${from * 40}%) scale(.92)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
+    sfx('pick');
+  }
+  function onKey(e) {
+    if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'Escape') s.close();
+  }
+  document.addEventListener('keydown', onKey);
+  if (many) {
+    $('#vwPrev').onclick = (e) => { e.stopPropagation(); go(-1); };
+    $('#vwNext').onclick = (e) => { e.stopPropagation(); go(1); };
+  }
+  // свайп: карта едет за пальцем; короткое касание — закрыть
+  let sw = null;
+  stage.addEventListener('pointerdown', (e) => { sw = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0 }; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    sw.dx = e.clientX - sw.x;
+    if (many) img.style.transform = `translateX(${sw.dx}px) rotate(${sw.dx / 40}deg)`;
+  });
+  const up = (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const { dx } = sw, dy = e.clientY - sw.y;
+    sw = null;
+    img.style.transform = '';
+    if (many && Math.abs(dx) > 50) { go(dx < 0 ? 1 : -1); return; }
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.type === 'pointerup') s.close();
+  };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  paint();
+  // крупные картинки — подменить, когда придут
+  deckBig().then(() => { if (sheetOpen() && $('#vwImg') === img && DECK.big[list[i]]) img.src = DECK.big[list[i]]; });
+}
+
+// ---------- экран «Колода» ----------
+function deckList() {
+  const out = [];
+  for (const s of SUITS) for (let r = 2; r <= 14; r++) if (DECK.urls[s + r]) out.push(s + r);
+  if (DECK.urls.back) out.push('back');
+  return out;
+}
+function showDeck(back) {
+  const all = deckList();
+  const sec = SUITS.map((s) => {
+    const cs = all.filter((c) => c[0] === s);
+    if (!cs.length) return '';
+    return `<section class="dk-sec"><h2 style="--sc:${SUIT[s].color}"><i></i>${esc(SUIT[s].name)}</h2><div class="dk-grid">${cs.map((c) => `<button type="button" class="dk-card" data-c="${c}" aria-label="${esc(cardTitle(c))}"><img src="${cardSrc(c)}" alt="" loading="lazy" draggable="false"></button>`).join('')}</div></section>`;
+  }).join('');
+  const el = show('deck', `<div class="page deckpg"><div class="wrap wide">
+    <div class="topbar">${BACK}<h1>Колода</h1></div>
+    ${sec}
+    ${DECK.urls.back ? `<section class="dk-sec"><h2><i></i>Рубашка</h2><div class="dk-grid"><button type="button" class="dk-card" data-c="back" aria-label="Рубашка"><img src="${cardSrc('back')}" alt="" draggable="false"></button></div></section>` : ''}
+  </div></div>`);
+  onBack(el, back);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('.dk-card');
+    if (b) viewCards(all, all.indexOf(b.dataset.c));
+  });
+}
+
 /* ===== js/60-screens.js ===== */
 // ===================== ЭКРАНЫ: меню, новая партия, правила, настройки =====================
 
@@ -2155,13 +2280,14 @@ function showMenu() {
       <button class="btn sec" id="mWifi">По Wi‑Fi</button>
       <button class="btn sec" id="mInet">По интернету</button>
     </div>
-    <div class="links"><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
+    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
   </div></div>`);
   if ($('#mCont')) $('#mCont').onclick = () => { if (!resumeSolo()) showMenu(); };
   if ($('#mNet')) $('#mNet').onclick = () => netResume();
   $('#mSolo').onclick = () => (canSolo ? confirmSheet('Новая партия?', 'Начатая партия с ботами пропадёт.', 'Новая партия', showNewSolo) : showNewSolo());
   $('#mWifi').onclick = () => netMenu('wifi');
   $('#mInet').onclick = () => netMenu('mqtt');
+  $('#mDeck').onclick = () => showDeck(showMenu);
   $('#mRules').onclick = () => showRules(showMenu);
   $('#mSet').onclick = () => showSettings(showMenu);
   void el;
@@ -2213,7 +2339,8 @@ function showRules(back) {
       <p>Бито объявляет тот, кто ходил, или сосед, который подкидывал. Отбивающийся — только когда подкидывать больше некуда.</p>
       <h2>Управление</h2>
       <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть. Или коснитесь карты, потом стола.</p>
-      <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту. Долгое касание — карта крупно.</p>
+      <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту.</p>
+      <p>Коснитесь выбранной карты ещё раз (или подержите любую открытую карту) — она откроется на весь экран. Листайте свайпом, закрыть — касанием. Всю колоду можно посмотреть в меню: «Колода».</p>
     </div>
   </div></div>`);
   onBack(el, back);

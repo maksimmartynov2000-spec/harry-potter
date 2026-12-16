@@ -177,6 +177,8 @@ function flyFrom(el, a, b, flip, delay) {
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
   const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
   el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
+  // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
+  if (Math.hypot(dx, dy) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
   if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
 }
 // улетает и исчезает
