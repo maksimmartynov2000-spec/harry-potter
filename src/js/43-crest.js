@@ -1,10 +1,9 @@
-// ===================== ГЕРБ: медальон с рубашки, щиток «HP» и лента с девизом =====================
+// ===================== ГЕРБ: медальон с рубашки колоды =====================
 // Медальон (лев, змея, орёл, барсук) — с рубашки колоды. Рубашка зашифрована вместе с колодой, поэтому настоящий медальон
 // появляется только после того, как колода открыта на этом устройстве: его вырезаем из рубашки и храним здесь же (hpd:crest).
 // До этого (замок, первая заставка) — нарисованный медальон тех же очертаний: четыре эмали цветов факультетов и звезда.
 // crestHTML(live) — разметка; live — с бликом по золоту и свечением края (экран загрузки).
 
-const CREST_MOTTO = 'FORTUNA AUDACES IUVAT';
 // где медальон на рубашке: центр (x — доля ширины, y — доля высоты) и радиус (доля ширины)
 const CREST_CUT = { x: 0.4992, y: 0.4947, r: 0.3603 };
 let crestN = 0;
@@ -48,35 +47,9 @@ function crestDrawn(id) {
   </svg>`;
 }
 
-// золотой щиток с «HP» поверх середины медальона
-function crestShield(id) {
-  return `<svg class="hc-hp" viewBox="0 0 60 70" aria-hidden="true"><defs>
-    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2c6"/><stop offset=".5" stop-color="#e2b95e"/><stop offset="1" stop-color="#8a5f17"/></linearGradient></defs>
-    <path d="M4 4h52v26c0 19-12 30-26 36C16 60 4 49 4 30z" fill="url(#${id}s)" stroke="#3a2606" stroke-width="1.6"/>
-    <path d="M9 9h42v21c0 15-9.5 24-21 29C18.5 54 9 45 9 30z" fill="none" stroke="#7d5513" stroke-width="1"/>
-    <text x="30" y="40" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#4a0c12">HP</text></svg>`;
-}
-
-// лента с девизом (viewBox 240×64): посередине дуга, по краям — концы с вырезом, загнутые назад
-// размер букв — чтобы девиз любой длины уместился на ленте (дуга около 200 единиц)
-const crestFont = (t) => Math.min(11, 160 / (t.length * 0.73)).toFixed(1);
-function crestRibbon(id) {
-  return `<svg class="hc-rib" viewBox="0 0 240 64" aria-hidden="true"><defs>
-    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c2430"/><stop offset="1" stop-color="#55101a"/></linearGradient>
-    <linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1823"/><stop offset="1" stop-color="#3d0a11"/></linearGradient>
-    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c99a3d"/><stop offset=".5" stop-color="#fff0bf"/><stop offset="1" stop-color="#c99a3d"/></linearGradient>
-    <path id="${id}p" d="M26 24Q120 50 214 24"/></defs>
-    <path d="M38 22L4 26l13 13-12 15 37-5z" fill="url(#${id}t)" stroke="#d6ae55" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M202 22l34 4-13 13 12 15-37-5z" fill="url(#${id}t)" stroke="#d6ae55" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M30 38l12 9V37zM210 38l-12 9V37z" fill="#2a060b"/>
-    <path d="M30 12Q120 37 210 12V39Q120 64 30 39z" fill="url(#${id}r)" stroke="url(#${id}b)" stroke-width="1.6" stroke-linejoin="round"/>
-    <text font-family="Georgia, 'Times New Roman', serif" font-size="${crestFont(CREST_MOTTO)}" font-weight="700" letter-spacing="1" fill="url(#${id}b)"><textPath href="#${id}p" startOffset="50%" text-anchor="middle" dominant-baseline="middle">${CREST_MOTTO}</textPath></text>
-  </svg>`;
-}
-
 function crestHTML(live) {
   const id = 'hc' + ++crestN, img = store.get('crest', '');
-  return `<div class="hcrest${live ? ' live' : ''}"><div class="hc-disc">${crestDrawn(id)}${img ? `<img class="hc-img" src="${img}" alt="">` : ''}<i class="hc-shine"></i>${crestShield(id)}</div>${crestRibbon(id)}</div>`;
+  return `<div class="hcrest${live ? ' live' : ''}"><div class="hc-disc">${crestDrawn(id)}${img ? `<img class="hc-img" src="${img}" alt="">` : ''}<i class="hc-shine"></i></div></div>`;
 }
 
 // вырезать медальон из картинки рубашки и сохранить на устройстве; q — из какой колоды ('m' — стол, 'l' — крупная)
