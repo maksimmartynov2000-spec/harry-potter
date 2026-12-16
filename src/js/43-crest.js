@@ -52,14 +52,15 @@ function crestHTML(live) {
   return `<div class="hcrest${live ? ' live' : ''}"><div class="hc-disc">${crestDrawn(id)}${img ? `<img class="hc-img" src="${img}" alt="">` : ''}<i class="hc-shine"></i></div></div>`;
 }
 
-// вырезать медальон из картинки рубашки и сохранить на устройстве; q — из какой колоды ('m' — стол, 'l' — крупная)
+// вырезать медальон из картинки рубашки и сохранить на устройстве; q — из какой колоды ('m' — стол, 'l2' — крупная;
+// 'l' — крупная до 16.12.2026, вдвое мельче: такой медальон вырезается заново)
 async function crestMake(src, q) {
   if (!src) return;
   const im = new Image();
   im.src = src;
   await im.decode();
   const w = im.naturalWidth || 400, h = im.naturalHeight || 580, r = CREST_CUT.r * w;
-  const side = Math.min(480, Math.round(2 * r));
+  const side = Math.min(720, Math.round(2 * r));
   const cv = document.createElement('canvas');
   cv.width = cv.height = side;
   cv.getContext('2d').drawImage(im, CREST_CUT.x * w - r, CREST_CUT.y * h - r, 2 * r, 2 * r, 0, 0, side, side);
@@ -74,7 +75,7 @@ async function crestMake(src, q) {
 }
 // крупная рубашка даёт медальон чётче: один раз подгружаем её в фоне
 function crestUpgrade() {
-  if (store.get('crestq', '') === 'l' || !DECK.raw) return;
-  deckBig().then(() => crestMake(DECK.big.back, 'l')).catch(() => {});
+  if (store.get('crestq', '') === 'l2' || !DECK.raw) return;
+  deckBig().then(() => crestMake(DECK.big.back, 'l2')).catch(() => {});
 }
 function crestForget() { store.del('crest'); store.del('crestq'); }
