@@ -14,7 +14,7 @@ const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const FELTS = [
   ['gold', 'Золото'], ['g', 'Гриффиндор'], ['s', 'Слизерин'], ['r', 'Когтевран'], ['h', 'Пуффендуй'],
 ];
-const SET = Object.assign({ name: '', felt: 'gold', sound: true, sort: 'suit', opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
+const SET = Object.assign({ name: '', felt: 'gold', sound: true, opp: 1, lvl: 3, size: 36 }, store.get('settings', {}));
 function saveSettings() { store.set('settings', SET); }
 
 let toastTm = 0;

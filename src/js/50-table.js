@@ -5,7 +5,7 @@
 // Размеры считаются под экран: iPhone стоя и боком, iPad, Mac.
 
 const AR = 950 / 655;  // высота карты к ширине
-const R = { els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
+const R = { ord: null, els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // небольшой «живой» поворот карты на столе — по её id, чтобы не прыгал от перерисовки
@@ -22,11 +22,23 @@ function others(v) {
   for (let k = 1; k < n; k++) out.push((v.me + k) % n);
   return out;
 }
-function sortHand(h, ts, mode) {
-  const so = (c) => (suitOf(c) === ts ? 9 : SUITS.indexOf(suitOf(c)));
-  return h.slice().sort(mode === 'rank'
-    ? (a, b) => (suitOf(a) === ts) - (suitOf(b) === ts) || rankOf(a) - rankOf(b) || so(a) - so(b)
-    : (a, b) => so(a) - so(b) || rankOf(a) - rankOf(b));
+// порядок карт в руке — как разложил сам игрок (перетаскиванием внутри руки); новые карты встают справа.
+// Хранится на устройстве (hpd:hord) для этой партии; карта, которую забрали со стола, возвращается на своё место.
+function handOrder(v) {
+  const gid = v.size + '|' + v.trump;
+  let st = R.ord && R.ord.g === gid ? R.ord : store.get('hord', null);
+  if (!st || st.g !== gid || !Array.isArray(st.o)) st = { g: gid, o: [] };
+  let grew = false;
+  for (const c of v.hand) if (!st.o.includes(c)) { st.o.push(c); grew = true; }
+  R.ord = st;
+  if (grew) store.set('hord', st);
+  return st.o.filter((c) => v.hand.includes(c));
+}
+// новый порядок руки (список карт руки) — запомнить
+function setHandOrder(v, list) {
+  const st = R.ord;
+  st.o = list.concat(st.o.filter((c) => !list.includes(c)));
+  store.set('hord', st);
 }
 
 // ---------- раскладка ----------
@@ -130,7 +142,7 @@ function sceneOf(v, G) {
     }
   }
   // моя рука
-  const hand = sortHand(v.hand, v.ts, SET.sort);
+  const hand = handOrder(v);
   const hw = G.hw, n = hand.length;
   const avail = G.x1 - G.x0 - hw * 0.12 - 8;
   const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
@@ -284,12 +296,10 @@ function labels(v, G) {
   const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
   h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
     + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}`
-    + `<button type="button" class="ico" id="gSort" aria-label="Порядок карт в руке">${SET.sort === 'rank' ? 'по силе' : 'по мастям'}</button></span></div>`;
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}</span></div>`;
   el.innerHTML = h;
   const tk = $('#gTake');
   if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
-  $('#gSort').onclick = () => { SET.sort = SET.sort === 'rank' ? 'suit' : 'rank'; saveSettings(); renderGame(R.v, true); };
 }
 
 // зоны для перетаскивания — подсветка

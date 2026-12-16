@@ -112,10 +112,6 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .vw { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .vw-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
 .vw-img { max-width: 100%; max-height: 100%; height: auto; border-radius: 4.5% / 3.1%; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transition: transform .18s ease-out; -webkit-touch-callout: none; }
-.vw-cap { flex: none; text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 64px; }
-.vw-cap b { font-family: var(--serif); font-size: 20px; color: #f1d58e; }
-.vw-cap span { font-size: 15px; color: #c9bea7; }
-.vw-cap i { font-style: normal; font-size: 13px; color: rgba(201, 190, 167, .7); font-variant-numeric: tabular-nums; }
 .vw-x { position: absolute; top: 0; right: 0; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #f2e8d2; font-size: 28px; line-height: 1; cursor: pointer; }
 .vw-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 64px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .08); color: #f2e8d2; font-size: 34px; line-height: 1; cursor: pointer; }
 .vw-nav.prev { left: 0; } .vw-nav.next { right: 0; }
@@ -142,6 +138,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 /* ---------- стол ---------- */
 body.ingame { overflow: hidden; overscroll-behavior: none; background: #0b1410; }
 body.ingame #app { position: fixed; inset: 0; }
+body.ingame[data-felt=g] { background: #1e0608; } body.ingame[data-felt=s] { background: #050f09; } body.ingame[data-felt=r] { background: #080d22; } body.ingame[data-felt=h] { background: #1a1206; }
 .tbl { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #f1e7d0; font-family: var(--sans);
   --felt1: #1f4a35; --felt2: #0a1a12; --trim: #d6ad5b; }
 body[data-felt=g] .tbl { --felt1: #6a1a20; --felt2: #1e0608; --trim: #e0b25a; }
@@ -223,6 +220,7 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 /* ===================== загрузка: ночное небо, герб, золотое кольцо ===================== */
 .magic { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #f3e6c4;
   background: radial-gradient(120% 80% at 50% 38%, #1d2b52 0%, #111a35 42%, #070a16 100%); transition: opacity .6s ease, transform .6s ease; }
+html.magic-on, html.magic-on body { background: #080b18; }
 .magic.bye { opacity: 0; transform: scale(1.06); pointer-events: none; }
 .mg-sky, .mg-motes { position: absolute; inset: 0; pointer-events: none; }
 .mg-sky i { position: absolute; border-radius: 50%; background: #fff8e0; box-shadow: 0 0 6px rgba(255, 240, 200, .8); animation: mgTwinkle 3s ease-in-out infinite; }

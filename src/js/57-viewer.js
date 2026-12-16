@@ -4,7 +4,6 @@
 // showDeck() — экран «Колода» из меню: все карты по факультетам и рубашка.
 
 const cardTitle = (c) => { const t = c === 'back' ? 'Рубашка' : cardName(c); return t.charAt(0).toUpperCase() + t.slice(1); };
-const cardSub = (c) => (c === 'back' ? 'Колода Ярославы' : artName(c));
 
 function viewCards(list, i) {
   list = list.filter((c) => DECK.urls[c]);
@@ -13,7 +12,6 @@ function viewCards(list, i) {
   const many = list.length > 1;
   const s = openSheet(`<div class="vw${many ? ' many' : ''}">
     <div class="vw-stage" id="vwStage"><img class="vw-img" id="vwImg" alt="" draggable="false"></div>
-    <div class="vw-cap"><b id="vwName"></b><span id="vwSub"></span>${many ? '<i id="vwN"></i>' : ''}</div>
     ${many ? '<button type="button" class="vw-nav prev" id="vwPrev" aria-label="Предыдущая">‹</button><button type="button" class="vw-nav next" id="vwNext" aria-label="Следующая">›</button>' : ''}
     <button type="button" class="vw-x" data-close aria-label="Закрыть">×</button>
   </div>`, { cls: 'zoomsh', onClose: () => document.removeEventListener('keydown', onKey) });
@@ -23,9 +21,10 @@ function viewCards(list, i) {
     const c = list[i];
     img.src = srcOf(c);
     img.alt = cardTitle(c);
-    $('#vwName').textContent = cardTitle(c);
-    $('#vwSub').textContent = cardSub(c);
-    if (many) $('#vwN').textContent = `${i + 1} / ${list.length}`;
+    // без подписи (решение владельца): только картинка; номер — для проверок
+    img.dataset.c = c;
+    img.dataset.i = String(i + 1);
+    img.dataset.n = String(list.length);
   }
   function go(d) {
     if (!many) return;

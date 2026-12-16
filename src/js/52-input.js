@@ -1,5 +1,6 @@
 // ===================== СТОЛ: касания и перетаскивание =====================
 // Карта из руки: перетащить на стол — ход, подкинуть или перевести; на карту стола — покрыть.
+// Карту можно передвинуть внутри руки — так игрок сам раскладывает руку (порядок запоминается, 50-table handOrder).
 // Касание карты в руке — выбрать её, потом касание стола или карты на столе; второе касание выбранной — на весь экран.
 // Долгое касание любой открытой карты — тоже на весь экран.
 // Карты стола тащатся все вместе: в бито или к себе в руку. Касание колоды — взять карту. Касание своей карты на столе — «Забрать».
@@ -81,7 +82,10 @@ function onMove(e) {
 function startDrag() {
   const v = R.v;
   if (GS.kind === 'hand') {
-    R.drag = { kind: 'hand', k: GS.k, els: [GS.el] };
+    // места карт в руке — для перестановки пальцем
+    const order = handOrder(v);
+    const slots = order.map((c) => { const o = R.els.get(c); return o ? Object.assign({}, o.spec, { y: o.spec.y + (c === R.sel ? o.spec.w * AR * 0.2 : 0) }) : null; });
+    R.drag = { kind: 'hand', k: GS.k, els: [GS.el], order, slots, pv: -1 };
     GS.el.classList.add('drag');
     if (R.sel && R.sel !== GS.k) R.sel = null;
   } else if (GS.kind === 'table') {
@@ -113,6 +117,12 @@ function targetAt(x, y) {
     }
     const mid = R.g.mid;
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
+    // внизу, у руки — переставить карту: встаёт на ближайшее место
+    if (y >= R.g.bar.y + 6 && d.slots && d.slots.length > 1 && d.slots.every(Boolean)) {
+      let best = 0, bd = Infinity;
+      d.slots.forEach((sl, i) => { const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
+      return { t: 'order', i: best, el: null };
+    }
     return null;
   }
   if (d.kind === 'table') {
@@ -129,9 +139,32 @@ function targetAt(x, y) {
 function hover(x, y) {
   const t = targetAt(x, y);
   const prev = R.drag.tgt;
-  if (prev && (!t || prev.el !== t.el)) prev.el.classList.remove('on');
-  if (t) t.el.classList.add('on');
+  if (prev && prev.el && (!t || prev.el !== t.el)) prev.el.classList.remove('on');
+  if (t && t.el) t.el.classList.add('on');
   R.drag.tgt = t;
+  if (R.drag.kind === 'hand') previewOrder(R.drag, t && t.t === 'order' ? t.i : -1);
+}
+// порядок руки, если отпустить карту на место i (-1 — как было)
+function orderWith(d, i) {
+  if (i < 0) return d.order.slice();
+  const list = d.order.filter((c) => c !== d.k);
+  list.splice(i, 0, d.k);
+  return list;
+}
+// пока карту тащат вдоль руки, остальные расступаются
+function previewOrder(d, i) {
+  if (!d.slots || d.pv === i) return;
+  d.pv = i;
+  orderWith(d, i).forEach((c, j) => {
+    const o = R.els.get(c);
+    if (c === d.k || !o || !d.slots[j]) return;
+    const ns = Object.assign({}, d.slots[j], { face: c });
+    if (ns.x === o.spec.x && ns.y === o.spec.y) return;
+    const prev = o.spec;
+    applySpec(o.el, ns);
+    flyFrom(o.el, prev, ns, false);
+    o.spec = ns;
+  });
 }
 
 function onUp(e) {
@@ -155,8 +188,9 @@ function endGesture() {
 }
 
 function snapBack(d) {
+  if (d.kind === 'hand') previewOrder(d, -1);
   R.drag = null;
-  if (d.tgt) d.tgt.el.classList.remove('on');
+  if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('on');
   for (const el of d.els) {
     const tr = el.style.translate;
     el.classList.remove('drag');
@@ -174,7 +208,7 @@ function flushPend() {
 function drop(x, y) {
   const d = R.drag, t = targetAt(x, y);
   if (!t) { snapBack(d); return; }
-  if (d.tgt) d.tgt.el.classList.remove('on');
+  if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('on');
   R.drag = null;
   for (const el of d.els) {
     el.classList.remove('drag');
@@ -187,6 +221,13 @@ function drop(x, y) {
     setTimeout(() => { if (el._drop && el.isConnected) { el._drop = null; snapEl(el); } }, 2600);
   }
   if (d.ghost) d.ghost.remove();
+  if (t.t === 'order') {
+    // карта встала на новое место в руке — запомнить порядок и дорисовать (она долетит от пальца)
+    setHandOrder(R.v, orderWith(d, t.i));
+    R.sel = null;
+    if (R.pend) flushPend(); else renderGame(R.v);
+    return;
+  }
   if (t.t === 'play') doAct({ t: 'play', c: d.k });
   else if (t.t === 'cover') doAct({ t: 'cover', c: d.k, on: t.on });
   else if (t.t === 'bito') doAct({ t: 'bito' });
@@ -247,6 +288,6 @@ function tablePop(v, k, pair, x, y) {
 // карта из руки — листать всю руку в том порядке, как она лежит; иначе — одна карта
 function zoomCard(c) {
   const v = R.v;
-  if (v && v.hand.includes(c)) { const h = sortHand(v.hand, v.ts, SET.sort); viewCards(h, h.indexOf(c)); return; }
+  if (v && v.hand.includes(c)) { const h = handOrder(v); viewCards(h, h.indexOf(c)); return; }
   viewCards([c], 0);
 }

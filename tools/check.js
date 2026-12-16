@@ -107,6 +107,7 @@ async function lockTest() {
   await page.reload();
   ok(await until(page, () => !!document.querySelector('.magic #mgArc'), null, 3000), 'при запуске — экран загрузки');
   ok(await page.evaluate(() => !!document.querySelector('.mg-crest .hcrest.live .hc-img')), 'на экране загрузки — медальон с бликом');
+  ok(await page.evaluate(() => ['html', 'body'].every((t) => getComputedStyle(document.querySelector(t)).backgroundColor === 'rgb(8, 11, 24)')), 'под заставкой страница тоже ночная (внизу на iPhone нет светлой полосы)');
   const tl = Date.now();
   await sleep(1500);
   await shot(page, 'loading');
@@ -114,6 +115,7 @@ async function lockTest() {
   const dt = Date.now() - tl + 1500;
   ok(dt >= 17000 && dt < 26000, `загрузка — около 18 секунд (${(dt / 1000).toFixed(1)} с)`);
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
+  ok(await page.evaluate(() => !document.documentElement.classList.contains('magic-on')), 'заставка погасла — фон страницы снова обычный');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
   ok(await until(page, () => store.get('crestq', '') === 'l', null, 10000), 'медальон заменён более чётким (с крупной рубашки)');
   // вся колода из меню
@@ -122,10 +124,11 @@ async function lockTest() {
   await sleep(300);
   await shot(page, 'deck');
   await page.click('.dk-card[data-c="s12"]');
-  ok(await until(page, () => document.querySelector('#vwName') && document.querySelector('#vwName').textContent === cardTitle('s12')), 'касание карты — она на весь экран');
+  ok(await until(page, () => document.querySelector('#vwImg') && document.querySelector('#vwImg').dataset.c === 's12'), 'касание карты — она на весь экран');
+  ok(await page.evaluate(() => !document.querySelector('.zoomsh .vw-cap, #vwName, #vwN')), 'под картой — без подписи и номера');
   ok(await until(page, () => DECK.big.s12 && document.querySelector('#vwImg').src === DECK.big.s12, null, 8000), 'подгрузилась крупная картинка');
   await page.keyboard.press('ArrowRight');
-  ok(await page.evaluate(() => document.querySelector('#vwName').textContent === cardTitle('s13')), 'стрелка — следующая карта');
+  ok(await page.evaluate(() => document.querySelector('#vwImg').dataset.c === 's13'), 'стрелка — следующая карта');
   await sleep(450);
   await shot(page, 'deck-view');
   await page.keyboard.press('Escape');
@@ -243,7 +246,7 @@ async function play() {
     App.update();
   });
   await sleep(500);
-  const myFirst = await page.evaluate(() => sortHand(App.ctrl.G.players[0].hand, App.ctrl.G.ts, SET.sort)[0]);
+  const myFirst = await page.evaluate(() => handOrder(R.v)[0]);
   const fc = await handPt(page, myFirst);
   await dragTo(page, fc, { x: 196, y: 430 });
   ok(await page.evaluate((c) => App.ctrl.G.table.length === 1 && App.ctrl.G.table[0].a === c, myFirst), 'карту — на стол: ход');
@@ -268,14 +271,14 @@ async function play() {
   const c3 = await handPt(page, myFirst);
   await page.mouse.click(c3.x, c3.y);
   ok(await until(page, () => !!document.querySelector('.zoomsh #vwImg')), 'второе касание — карта на весь экран');
-  ok(await page.evaluate((c) => document.querySelector('#vwName').textContent === cardTitle(c) && /\/ 6$/.test(document.querySelector('#vwN').textContent), myFirst), 'на экране — эта карта, листать можно по всей руке');
+  ok(await page.evaluate((c) => document.querySelector('#vwImg').dataset.c === c && document.querySelector('#vwImg').dataset.n === '6', myFirst), 'на экране — эта карта, листать можно по всей руке');
   await sleep(300);
   await shot(page, 'play-view');
-  const n1 = await page.textContent('#vwName');
+  const n1 = await page.evaluate(() => document.querySelector('#vwImg').dataset.c);
   const st0 = await center(page, '#vwStage');
   await page.mouse.move(st0.x + 80, st0.y); await page.mouse.down(); await page.mouse.move(st0.x - 60, st0.y, { steps: 6 }); await page.mouse.up();
   await sleep(300);
-  ok((await page.textContent('#vwName')) !== n1 && /^2 \//.test(await page.textContent('#vwN')), 'свайп — следующая карта');
+  ok(await page.evaluate((n) => document.querySelector('#vwImg').dataset.c !== n && document.querySelector('#vwImg').dataset.i === '2', n1), 'свайп — следующая карта');
   await page.mouse.click(st0.x, st0.y);
   ok(await until(page, () => !sheetOpen()), 'касание — закрыть');
   ok(await page.evaluate((c) => R.sel === c, myFirst), 'карта по-прежнему выбрана');
@@ -335,10 +338,33 @@ async function play() {
   await sleep(400);
   await shot(page, 'play-zoom');
   await page.evaluate(() => closeSheet());
-  // порядок карт
-  await page.click('#gSort');
-  ok(await page.evaluate(() => SET.sort === 'rank'), 'порядок карт: по силе');
-  ok(await page.evaluate(intact), 'карты целы');
+  // порядок карт: кнопки сортировки нет, руку раскладывают сами — перетаскиванием вдоль руки
+  ok(!(await page.$('#gSort')), 'кнопки сортировки нет');
+  const ord0 = await page.evaluate(() => handOrder(R.v));
+  const hand0 = await page.evaluate(() => JSON.stringify(App.ctrl.G.players[0].hand));
+  const lastSpecX = await page.evaluate((c) => R.els.get(c).spec.x, ord0[ord0.length - 1]);
+  const pFrom = await handPt(page, ord0[0]);
+  const pTo = await center(page, cardSel(ord0[ord0.length - 1]));
+  await page.mouse.move(pFrom.x, pFrom.y); await page.mouse.down();
+  await page.mouse.move(pFrom.x + 12, pFrom.y - 4, { steps: 2 });
+  await page.mouse.move(pTo.x, pTo.y, { steps: 10 });
+  await sleep(380);
+  ok(await page.evaluate((a) => R.els.get(a.c).spec.x < a.x, { c: ord0[ord0.length - 1], x: lastSpecX }), 'тащу карту вдоль руки — остальные расступаются');
+  await shot(page, 'play-reorder');
+  await page.mouse.up();
+  await sleep(450);
+  const ord1 = ord0.slice(1).concat(ord0[0]);
+  ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), ord1), 'первая карта переставлена в конец руки');
+  ok(await page.evaluate((o) => { const xs = o.map((c) => R.els.get(c).el.getBoundingClientRect().left); return xs.every((x, i) => !i || x > xs[i - 1]); }, ord1), 'на экране карты лежат в новом порядке');
+  ok(await page.evaluate((h) => JSON.stringify(App.ctrl.G.players[0].hand) === h, hand0) && await page.evaluate(intact), 'перестановка не меняет партию, карты целы');
+  // утащили к руке и вернули обратно вверх — без хода, порядок прежний
+  const pB = await handPt(page, ord1[1]);
+  await page.mouse.move(pB.x, pB.y); await page.mouse.down();
+  await page.mouse.move(pB.x + 60, pB.y, { steps: 6 });
+  await page.mouse.move(pB.x + 60, 60, { steps: 6 });
+  await page.mouse.up();
+  await sleep(450);
+  ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), ord1), 'отпустил мимо — порядок прежний');
   // сохранение: перезапуск — партия на месте
   const st = await page.evaluate(() => JSON.stringify(App.ctrl.G.players.map((p) => p.hand)));
   await page.reload();
@@ -346,6 +372,7 @@ async function play() {
   await magicGone(page);
   await page.click('#mCont');
   ok(await until(page, (s) => App.screen === 'game' && JSON.stringify(App.ctrl.G.players.map((p) => p.hand)) === s, st), 'перезапуск — партия на месте');
+  ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), ord1), 'перезапуск — порядок руки тот же');
   ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
   await ctx.close();
 }
