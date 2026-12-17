@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Готовит картинки карт для игры из файлов колоды (артефакт «Колода Ярославы», папка img/).
 
-Исходники: 815×1110, вокруг карты — тёмное поле под обрез. Карта (по золотой рамке) — x 80…734, y 80…1029.
+Исходники: 815×1110, вокруг карты — тёмное поле под обрез. Золотая рамка — x 80…734, y 80…1029; карта берётся с бортиком PAD.
 На выходе:
-  cards/l/<id>.jpg — карта целиком, 655×950 (крупный просмотр);
-  cards/m/<id>.jpg — 400×580 (стол и рука).
+  cards/l/<id>.jpg — карта целиком, 711×1006, с --x2 — 1422×2012 (крупный просмотр);
+  cards/m/<id>.jpg — 400×566 (стол и рука).
 id — масть и достоинство: g — Гриффиндор, s — Слизерин, r — Когтевран, h — Пуффендуй; 2…10, 11 — валет,
 12 — дама, 13 — король, 14 — туз. Рубашка — back. Джокеры в игре не нужны.
 
-Карты идут как есть, без правок (решение владельца). Крупные (l) — с 16.12.2026 в 2 раза больше, 1310×1900:
+Карты идут как есть, без правок (решение владельца). Крупные (l) — с 16.12.2026 в 2 раза больше:
 исходник увеличен нейросетью (tools/upscale.py), а лица людей, питомцев и мелкие надписи (KEEP) взяты из оригинала,
 просто увеличены, — нейросеть их не перерисовывает. Стол и рука (m) — из оригинала, как раньше.
 
@@ -19,7 +19,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-BOX = (80, 80, 735, 1030)          # рамка карты в исходнике
+BOX = (80, 80, 735, 1030)          # золотая рамка карты в исходнике (655×950)
+PAD = 28                           # тёмный бортик вокруг рамки, как у настоящей карты (решение от 17.12.2026)
+CUT = (BOX[0] - PAD, BOX[1] - PAD, BOX[2] + PAD, BOX[3] + PAD)   # карта с бортиком: 711×1006
+CW, CH = CUT[2] - CUT[0], CUT[3] - CUT[1]
 ORDER = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]  # порядок файлов _00…_12
 M_W = 400
 X2 = 2                             # во сколько раз крупная карта больше исходника (с --x2)
@@ -37,18 +40,25 @@ FEATHER = 6
 
 
 def back_card(src, s=1):
-    """Рубашка: s — масштаб (src уже увеличен в s раз), на выходе 655·s × 950·s."""
+    """Рубашка: s — масштаб (src уже увеличен в s раз), на выходе CW·s × CH·s — как лицо карты с бортиком."""
     im = Image.open(src).convert('RGB')
-    W, H = 655 * s, 950 * s
-    w, h = 668 * s, 969 * s  # пропорции лица карты, с запасом вокруг узора
+    W, H = CW * s, CH * s
+    z = 668 / 655            # узор рубашки (668×969 исходника) ложится в рамку 655×950, вокруг — тёмный бортик
+    w, h = CW * z * s, CH * z * s
     cx, cy = (77 + 738) / 2 * s, (89 + 1020) / 2 * s
     im = im.crop((round(cx - w / 2), round(cy - h / 2), round(cx + w / 2), round(cy + h / 2))).resize((W, H), Image.LANCZOS)
-    # золотая рамка по краю, как у лиц карт (рисуем крупно — края гладкие); размеры — в пикселях карты 655×950
+    # за рамкой — ровное тёмное поле (край узора туда не выходит), цвет — из угла самой рубашки
+    dark = im.crop((0, 0, PAD * s // 2, PAD * s // 2)).resize((1, 1), Image.BOX).getpixel((0, 0))
+    mk = Image.new('L', (W * 4, H * 4), 255)
+    ImageDraw.Draw(mk).rounded_rectangle(((PAD + 4) * s * 4, (PAD + 4) * s * 4, (CW - PAD - 4) * s * 4, (CH - PAD - 4) * s * 4), radius=20 * s * 4, fill=0)
+    im = Image.composite(Image.new('RGB', (W, H), dark), im, mk.resize((W, H), Image.LANCZOS))
+    # золотая рамка на месте рамки лиц (рисуем крупно — края гладкие); размеры — в пикселях карты CW×CH
     k = 4 * s
-    ov = Image.new('RGBA', (655 * k, 950 * k), (0, 0, 0, 0))
+    ov = Image.new('RGBA', (CW * k, CH * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    d.rounded_rectangle((3 * k, 3 * k, (655 - 3) * k, (950 - 3) * k), radius=21 * k, outline=(214, 179, 95, 255), width=5 * k)
-    d.rounded_rectangle((12 * k, 12 * k, (655 - 12) * k, (950 - 12) * k), radius=14 * k, outline=(214, 179, 95, 120), width=1 * k)
+    a, b = PAD + 3, PAD + 12
+    d.rounded_rectangle((a * k, a * k, (CW - a) * k, (CH - a) * k), radius=21 * k, outline=(214, 179, 95, 255), width=5 * k)
+    d.rounded_rectangle((b * k, b * k, (CW - b) * k, (CH - b) * k), radius=14 * k, outline=(214, 179, 95, 120), width=1 * k)
     ov = ov.resize((W, H), Image.LANCZOS)
     im.paste(ov, (0, 0), ov)
     return im
@@ -69,7 +79,7 @@ def face_x2(src, up, name):
             d.rounded_rectangle((x0 * X2, y0 * X2, x1 * X2, y1 * X2), radius=FEATHER * X2 * 2, fill=255)
         mask = mask.filter(ImageFilter.GaussianBlur(FEATHER * X2))
         big = Image.composite(plain, big, mask)
-    return big.crop(tuple(v * X2 for v in BOX))
+    return big.crop(tuple(v * X2 for v in CUT))
 
 
 def main():
@@ -91,7 +101,7 @@ def main():
             big = back_card(x2 / 'back.png', X2) if x2 else im
         else:
             im = Image.open(src / f'{name}.jpg').convert('RGB')
-            im = im.crop(BOX)
+            im = im.crop(CUT)
             big = face_x2(src / f'{name}.jpg', x2 / f'{name}.png', name) if x2 else im
         l = ROOT / 'cards' / 'l' / f'{cid}.jpg'
         m = ROOT / 'cards' / 'm' / f'{cid}.jpg'
