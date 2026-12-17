@@ -259,6 +259,13 @@ html.magic-on, html.magic-on body { background: #080b18; }
 .mg-line { margin: 4px 0 0; min-height: 1.4em; font-family: var(--serif); font-style: italic; font-size: 17px; color: #e9dcb8; transition: opacity .26s, transform .26s; }
 .mg-line.out { opacity: 0; transform: translateY(6px); }
 .mg-pct { margin: 10px 0 0; font-size: 13px; letter-spacing: .12em; color: rgba(233, 220, 184, .6); font-variant-numeric: tabular-nums; }
+/* «Коснитесь, чтобы начать»: колода загружена и прошло 7 с — мягко проявляется внизу, потом тихо дышит */
+.mg-tap { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(18px, 5vh, 44px)); margin: 0; text-align: center;
+  font-family: var(--serif); font-size: 17px; letter-spacing: .04em; color: #f3e6c4; text-shadow: 0 0 12px rgba(255, 210, 120, .45);
+  opacity: 0; transform: translateY(8px); transition: opacity 1.4s ease, transform 1.4s ease; pointer-events: none; }
+.magic.tap { cursor: pointer; }
+.magic.tap .mg-tap { opacity: .9; transform: none; animation: mgBreath 2.8s ease-in-out 1.4s infinite; }
+@keyframes mgBreath { 0%, 100% { opacity: .9; } 50% { opacity: .5; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .mg-core { flex-direction: row; gap: 28px; text-align: left; align-items: center; }
   .mg-ring { --rw: min(58vh, 230px); }
@@ -266,6 +273,6 @@ html.magic-on, html.magic-on body { background: #080b18; }
   .mg-title { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mg-sky i, .mg-motes i, .mg-runes, .mg-orbit, .mg-crest, .mg-title, .mg-tip i { animation: none; }
+  .mg-sky i, .mg-motes i, .mg-runes, .mg-orbit, .mg-crest, .mg-title, .mg-tip i, .magic.tap .mg-tap { animation: none; }
   .mg-motes { display: none; }
 }
