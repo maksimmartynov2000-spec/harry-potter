@@ -21,13 +21,13 @@ const L = vm.runInContext('({ lockKey, lockSeal, lockOpen, packDeck, unpackDeck,
 
 function testCard(id) {
   const S = { g: ['#7a1218', 'Г'], s: ['#164a2c', 'С'], r: ['#1d2c5c', 'К'], h: ['#8a6408', 'П'] };
-  if (id === 'back') return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 580"><rect width="400" height="580" rx="16" fill="#141320"/><rect x="14" y="14" width="372" height="552" rx="10" fill="none" stroke="#d6b35f" stroke-width="6"/><circle cx="200" cy="290" r="90" fill="none" stroke="#d6b35f" stroke-width="8"/></svg>`;
+  if (id === 'back') return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 566"><rect width="400" height="566" rx="16" fill="#141320"/><rect x="14" y="14" width="372" height="538" rx="10" fill="none" stroke="#d6b35f" stroke-width="6"/><circle cx="200" cy="283" r="90" fill="none" stroke="#d6b35f" stroke-width="8"/></svg>`;
   const [col, letter] = S[id[0]];
   const r = +id.slice(1);
   const mark = L.RANK_MARK[r] || String(r);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 580"><rect width="400" height="580" rx="16" fill="${col}"/><rect x="10" y="10" width="380" height="560" rx="12" fill="none" stroke="#e8cf86" stroke-width="5"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 566"><rect width="400" height="566" rx="16" fill="${col}"/><rect x="10" y="10" width="380" height="546" rx="12" fill="none" stroke="#e8cf86" stroke-width="5"/>`
     + `<rect x="26" y="26" width="92" height="132" rx="10" fill="#f3e9cf"/><text x="72" y="96" font-size="64" font-family="serif" font-weight="700" text-anchor="middle" fill="${col}">${mark}</text><text x="72" y="146" font-size="40" font-family="serif" text-anchor="middle" fill="${col}">${letter}</text>`
-    + `<text x="200" y="330" font-size="150" font-family="serif" font-weight="700" text-anchor="middle" fill="#f3e9cf" opacity=".9">${mark}</text></svg>`;
+    + `<text x="200" y="323" font-size="150" font-family="serif" font-weight="700" text-anchor="middle" fill="#f3e9cf" opacity=".9">${mark}</text></svg>`;
 }
 
 (async () => {

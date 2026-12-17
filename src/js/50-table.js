@@ -4,7 +4,7 @@
 // анимирует перелёт (откуда карта пришла — по событиям партии: из колоды, из руки соперника, со стола…) и переворот.
 // Размеры считаются под экран: iPhone стоя и боком, iPad, Mac.
 
-const AR = 950 / 655;  // высота карты к ширине
+const AR = 1006 / 711;  // высота карты к ширине (карта с тёмным бортиком вокруг золотой рамки)
 const R = { ord: null, els: new Map(), lastEv: 0, sel: null, g: null, v: null, drag: null, pend: null, banQ: [], banOn: false, firstShown: '', overShown: '' };
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

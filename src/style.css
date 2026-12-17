@@ -127,7 +127,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .dk-sec h2 i { width: 14px; height: 14px; border-radius: 4px; background: var(--sc, var(--gold)); box-shadow: inset 0 0 0 1.5px rgba(214, 173, 91, .8); }
 .dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; }
 @media (min-width: 700px) { .dk-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; } }
-.dk-card { border: 0; padding: 0; background: none; cursor: pointer; aspect-ratio: 655 / 950; border-radius: 6% / 4.2%; overflow: hidden; box-shadow: 0 3px 10px rgba(0, 0, 0, .25); transition: transform .15s; }
+.dk-card { border: 0; padding: 0; background: none; cursor: pointer; aspect-ratio: 711 / 1006; border-radius: 6% / 4.2%; overflow: hidden; box-shadow: 0 3px 10px rgba(0, 0, 0, .25); transition: transform .15s; }
 .dk-card:active { transform: scale(.96); }
 .dk-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toast { position: fixed; left: 50%; top: calc(var(--sat) + 12px); transform: translateX(-50%); z-index: 1000; background: rgba(20, 18, 14, .92); color: #f6ecd8; padding: 10px 16px; border-radius: 14px; font-size: 15px; max-width: calc(100% - 32px); text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); pointer-events: none; }

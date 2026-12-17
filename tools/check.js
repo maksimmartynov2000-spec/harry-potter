@@ -313,7 +313,13 @@ async function play() {
   // перетащить из колоды в руку
   await dragTo(page, deckC, { x: 196, y: 780 });
   ok(await page.evaluate(() => App.ctrl.G.players[0].hand.length === 2), 'колоду — к себе: ещё карта');
-  for (let i = 0; i < 4; i++) { await page.mouse.click(deckC.x, deckC.y); await sleep(120); }
+  // добрать до шести: каждое касание — ждём, пока карта придёт в руку (касание во время полёта карты может не попасть в колоду)
+  for (let k = 0; k < 12; k++) {
+    const n = await page.evaluate(() => App.ctrl.G.players[0].hand.length);
+    if (n >= 6) break;
+    await page.mouse.click(deckC.x, deckC.y);
+    await until(page, (m) => App.ctrl.G.players[0].hand.length > m, n, 1500);
+  }
   await until(page, () => App.ctrl.G.players.every((p) => p.hand.length === 6), null, 8000);
   ok(await page.evaluate(() => App.ctrl.G.players.every((p) => p.hand.length === 6)), 'раздача: у всех по 6');
   await sleep(900);   // карты долетели до рук — колода под пальцем свободна

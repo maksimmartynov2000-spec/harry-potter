@@ -5,7 +5,7 @@
 // crestHTML(live) — разметка; live — с бликом по золоту и свечением края (экран загрузки).
 
 // где медальон на рубашке: центр (x — доля ширины, y — доля высоты) и радиус (доля ширины)
-const CREST_CUT = { x: 0.4992, y: 0.4947, r: 0.3603 };
+const CREST_CUT = { x: 0.4993, y: 0.495, r: 0.3319 };   // доли рубашки с бортиком (711×1006); до 17.12.2026 — без бортика
 let crestN = 0;
 
 function crestStar(cx, cy, R, r, n) {
@@ -59,7 +59,7 @@ async function crestMake(src, q) {
   const im = new Image();
   im.src = src;
   await im.decode();
-  const w = im.naturalWidth || 400, h = im.naturalHeight || 580, r = CREST_CUT.r * w;
+  const w = im.naturalWidth || 400, h = im.naturalHeight || 566, r = CREST_CUT.r * w;
   const side = Math.min(720, Math.round(2 * r));
   const cv = document.createElement('canvas');
   cv.width = cv.height = side;
