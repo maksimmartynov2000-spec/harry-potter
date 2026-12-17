@@ -83,6 +83,7 @@ const drawDone = (G) => Object.keys(owedNow(G)).length === 0;
 
 // ---------- действия ----------
 // a: {t:'draw'} | {t:'play', c} | {t:'cover', c, on} | {t:'back', c} | {t:'bito'} | {t:'take'} | {t:'say', s}
+//    say: s 'take' — «Беру» (отбивающийся); 'done' — «Забирай» (подкидывающий: больше не подкидываю, можно забирать)
 // Ответ: {ok: true} или {ok: false, why: 'почему нельзя'}.
 function act(G, pid, a) {
   if (!G || G.phase !== 'play') return { ok: false, why: 'Партия закончена' };
@@ -155,6 +156,7 @@ function doPlay(G, pid, c) {
     if (uncovered(G).length + 1 > handOf(G, G.def).length) return { ok: false, why: 'У ' + G.players[G.def].name + ' больше нет карт' };
   }
   hand.splice(i, 1);
+  if (G.players[pid].say === 'done') G.players[pid].say = '';   // сказал «Забирай», но всё же подкинул
   const pair = { a: c, ap: pid, d: null, dp: null };
   if (tr) pair.tr = tr;
   if (st) pair.st = st;
@@ -185,7 +187,11 @@ function doSay(G, pid, s) {
     if (pid !== G.def || !G.table.length) return { ok: false, why: 'Сказать «Беру» может только отбивающийся' };
     if (!uncovered(G).length) return { ok: false, why: 'Всё покрыто' };
   }
-  P.say = s === 'take' ? 'take' : '';
+  if (s === 'done') {
+    if (G.def == null || G.players[G.def].say !== 'take') return { ok: false, why: '«Забирай» — когда отбивающийся сказал «Беру»' };
+    if (!attackers(G).includes(pid)) return { ok: false, why: '«Забирай» говорят те, кто подкидывает' };
+  }
+  P.say = s === 'take' || s === 'done' ? s : '';
   ev(G, { k: 'say', p: pid, s: P.say });
   return { ok: true };
 }
@@ -291,7 +297,7 @@ function viewFor(G, me) {
     players: G.players.map((p, i) => ({ name: p.name, bot: p.bot, n: p.hand.length, place: p.place, say: p.say, conv: p.conv || 0 })),
     hand: me != null && G.players[me] ? G.players[me].hand.slice() : [],
     table: G.table.map((p) => ({ a: p.a, ap: p.ap, d: p.d, dp: p.dp })),
-    att: G.att, def: G.def, started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
+    att: G.att, def: G.def, atk: attackers(G), started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
     phase: G.phase, fool: G.fool, deal: !G.started,
     first: G.started ? null : lowestTrumpHolder(G), dealt: !G.started && drawDone(G), owe: owedNow(G),
     ev: G.ev.map(pub), evn: G.evn,

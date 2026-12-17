@@ -274,6 +274,7 @@ function seatTag(v, p) {
   else if (v.phase === 'play' && v.started) {
     if (p === v.att) tags.push('<i class="tag att">ходит</i>');
     if (p === v.def) tags.push(P.say === 'take' ? (p === v.me ? '<i class="tag say">беру</i>' : '<i class="tag say">берёт</i>') : '<i class="tag def">отбивается</i>');
+    else if (P.say === 'done') tags.push('<i class="tag say">забирай</i>');
   }
   if (App.ctrl && App.ctrl.offline && App.ctrl.offline(p)) tags.push('<i class="tag off">нет связи</i>');
   return tags.join('');
@@ -294,12 +295,17 @@ function labels(v, G) {
   const me = v.players[v.me];
   const iDef = v.def === v.me && v.phase === 'play';
   const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
+  // подкидываю, а отбивающийся сказал «Беру»: «Забирай» — больше не подкидываю
+  const canDone = v.phase === 'play' && v.def != null && v.def !== v.me && v.players[v.def].say === 'take'
+    && (v.atk || []).includes(v.me) && me.n > 0 && me.say !== 'done';
   h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
     + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}</span></div>`;
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}</span></div>`;
   el.innerHTML = h;
   const tk = $('#gTake');
   if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+  const dn = $('#gDone');
+  if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
 }
 
 // зоны для перетаскивания — подсветка
@@ -358,7 +364,7 @@ function onEvent(v, e) {
     case 'bito': sfx('bito'); break;
     case 'take': sfx('take'); break;
     case 'back': sfx('pick'); break;
-    case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
+    case 'say': if ((e.s === 'take' || e.s === 'done') && !mine) sfx('say'); break;
     default: break;
   }
 }

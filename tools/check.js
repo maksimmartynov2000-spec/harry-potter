@@ -597,6 +597,36 @@ async function wifi() {
   await A.ctx.close(); await B.ctx.close();
 }
 
+// ---------- «Забирай»: бот сказал «Беру», я подкидываю ----------
+async function takeDone() {
+  console.log('«Забирай» (бот берёт, iPhone 15):');
+  const { ctx, page, errs } = await open(393, 852, {});
+  await unlock(page);
+  await newSolo(page, 1, 36);
+  await page.evaluate(() => {
+    clearInterval(App.ctrl.loop);
+    const G = App.ctrl.G;
+    G.players[0].hand = G.deck.splice(0, 6); G.players[1].hand = G.deck.splice(0, 6);
+    G.table = []; G.started = true; G.att = 0; G.def = 1; G.open = false;
+    doAct({ t: 'play', c: G.players[0].hand[0] });
+    act(G, 1, { t: 'say', s: 'take' });
+    App.update();
+  });
+  await sleep(400);
+  ok(await page.isVisible('#gDone'), 'бот сказал «Беру» — у меня кнопка «Забирай»');
+  await shot(page, 'take-done');
+  const n0 = await page.evaluate(() => App.ctrl.G.players[1].hand.length);
+  await page.evaluate(() => { App.ctrl.loop = botLoop(App.ctrl, () => { App.ctrl.save(); App.update(); }); });
+  const t0 = Date.now();
+  await page.click('#gDone');
+  ok(await until(page, (n) => !App.ctrl.G.table.length && App.ctrl.G.players[1].hand.length === n + 1, n0, 3000), 'нажал «Забирай» — бот забрал');
+  const dt = Date.now() - t0;
+  ok(dt < 1300, `забрал быстро (${dt} мс)`);
+  ok(await page.evaluate(intact) && !(await page.isVisible('#gDone')), 'карты целы, кнопки больше нет');
+  ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+  await ctx.close();
+}
+
 // ---------- самообновление и без интернета ----------
 async function selfUpdate() {
   console.log('Самообновление и работа без интернета:');
@@ -643,6 +673,7 @@ async function selfUpdate() {
     await views();
     await viewer();
     await play();
+    await takeDone();
     if (!QUICK) await wholeGame();
     await net();
     await wifi();
