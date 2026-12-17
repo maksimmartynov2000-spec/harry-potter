@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-17·ae4cf127">
-<meta name="app-version" content="9">
+<meta name="app-build" content="2026-12-17·8674925a">
+<meta name="app-version" content="10">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -514,6 +514,7 @@ const drawDone = (G) => Object.keys(owedNow(G)).length === 0;
 
 // ---------- действия ----------
 // a: {t:'draw'} | {t:'play', c} | {t:'cover', c, on} | {t:'back', c} | {t:'bito'} | {t:'take'} | {t:'say', s}
+//    say: s 'take' — «Беру» (отбивающийся); 'done' — «Забирай» (подкидывающий: больше не подкидываю, можно забирать)
 // Ответ: {ok: true} или {ok: false, why: 'почему нельзя'}.
 function act(G, pid, a) {
   if (!G || G.phase !== 'play') return { ok: false, why: 'Партия закончена' };
@@ -586,6 +587,7 @@ function doPlay(G, pid, c) {
     if (uncovered(G).length + 1 > handOf(G, G.def).length) return { ok: false, why: 'У ' + G.players[G.def].name + ' больше нет карт' };
   }
   hand.splice(i, 1);
+  if (G.players[pid].say === 'done') G.players[pid].say = '';   // сказал «Забирай», но всё же подкинул
   const pair = { a: c, ap: pid, d: null, dp: null };
   if (tr) pair.tr = tr;
   if (st) pair.st = st;
@@ -616,7 +618,11 @@ function doSay(G, pid, s) {
     if (pid !== G.def || !G.table.length) return { ok: false, why: 'Сказать «Беру» может только отбивающийся' };
     if (!uncovered(G).length) return { ok: false, why: 'Всё покрыто' };
   }
-  P.say = s === 'take' ? 'take' : '';
+  if (s === 'done') {
+    if (G.def == null || G.players[G.def].say !== 'take') return { ok: false, why: '«Забирай» — когда отбивающийся сказал «Беру»' };
+    if (!attackers(G).includes(pid)) return { ok: false, why: '«Забирай» говорят те, кто подкидывает' };
+  }
+  P.say = s === 'take' || s === 'done' ? s : '';
   ev(G, { k: 'say', p: pid, s: P.say });
   return { ok: true };
 }
@@ -722,7 +728,7 @@ function viewFor(G, me) {
     players: G.players.map((p, i) => ({ name: p.name, bot: p.bot, n: p.hand.length, place: p.place, say: p.say, conv: p.conv || 0 })),
     hand: me != null && G.players[me] ? G.players[me].hand.slice() : [],
     table: G.table.map((p) => ({ a: p.a, ap: p.ap, d: p.d, dp: p.dp })),
-    att: G.att, def: G.def, started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
+    att: G.att, def: G.def, atk: attackers(G), started: G.started, open: G.open, rid: G.rid, bitos: G.bitos, limit: tableLimit(G),
     phase: G.phase, fool: G.fool, deal: !G.started,
     first: G.started ? null : lowestTrumpHolder(G), dealt: !G.started && drawDone(G), owe: owedNow(G),
     ev: G.ev.map(pub), evn: G.evn,
@@ -927,8 +933,12 @@ function botStep(G, pid, B, now, rnd) {
   // ---- отбиваюсь ----
   if (G.def === pid) {
     if (!unc.length) return now - G.at > 1200 && (G.table.length >= tableLimit(G) || !hand.length) ? { t: 'bito' } : null;
-    // сказал «беру» — ждёт, пока подкинут (людям — дольше)
-    if (P.say === 'take') return now - Math.max(B.sayAt, G.at) > (attackers(G).some((q) => !G.players[q].bot) ? 4500 : 2300) ? { t: 'take' } : null;
+    // сказал «беру» — ждёт 2 с после последней карты, пока подкинут; люди, сказавшие «Забирай», не ждутся
+    if (P.say === 'take') {
+      const wait = attackers(G).filter((q) => !G.players[q].bot && G.players[q].hand.length);
+      const ready = wait.length && wait.every((q) => G.players[q].say === 'done');
+      return now - Math.max(B.sayAt, G.at) > (ready ? 300 : 2000) ? { t: 'take' } : null;
+    }
     if (!hand.length) { B.sayAt = now; return { t: 'say', s: 'take' }; }
     // перевод
     const r0 = rankOf(G.table[0].a);
@@ -1809,6 +1819,7 @@ function seatTag(v, p) {
   else if (v.phase === 'play' && v.started) {
     if (p === v.att) tags.push('<i class="tag att">ходит</i>');
     if (p === v.def) tags.push(P.say === 'take' ? (p === v.me ? '<i class="tag say">беру</i>' : '<i class="tag say">берёт</i>') : '<i class="tag def">отбивается</i>');
+    else if (P.say === 'done') tags.push('<i class="tag say">забирай</i>');
   }
   if (App.ctrl && App.ctrl.offline && App.ctrl.offline(p)) tags.push('<i class="tag off">нет связи</i>');
   return tags.join('');
@@ -1829,12 +1840,17 @@ function labels(v, G) {
   const me = v.players[v.me];
   const iDef = v.def === v.me && v.phase === 'play';
   const canSay = iDef && v.table.some((p) => !p.d) && me.say !== 'take';
+  // подкидываю, а отбивающийся сказал «Беру»: «Забирай» — больше не подкидываю
+  const canDone = v.phase === 'play' && v.def != null && v.def !== v.me && v.players[v.def].say === 'take'
+    && (v.atk || []).includes(v.me) && me.n > 0 && me.say !== 'done';
   h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
     + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}</span></div>`;
+    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}</span></div>`;
   el.innerHTML = h;
   const tk = $('#gTake');
   if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+  const dn = $('#gDone');
+  if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
 }
 
 // зоны для перетаскивания — подсветка
@@ -1893,7 +1909,7 @@ function onEvent(v, e) {
     case 'bito': sfx('bito'); break;
     case 'take': sfx('take'); break;
     case 'back': sfx('pick'); break;
-    case 'say': if (e.s === 'take' && !mine) sfx('say'); break;
+    case 'say': if ((e.s === 'take' || e.s === 'done') && !mine) sfx('say'); break;
     default: break;
   }
 }
@@ -2615,6 +2631,7 @@ function showRules(back) {
       <p>Ход не по правилам не пройдёт: карта вернётся на место, а сверху появится причина.</p>
       <p>Свою карту можно забрать со стола, пока её не покрыли.</p>
       <p>Бито объявляет тот, кто ходил, или сосед, который подкидывал. Отбивающийся — только когда подкидывать больше некуда.</p>
+      <p>Отбивающийся сказал «Беру» — можно подкинуть вдогонку. Больше подкидывать не будете — нажмите «Забирай»: бот заберёт сразу, а не через 2 секунды.</p>
       <h2>Управление</h2>
       <p>Перетащите карту на стол — ход или подкинуть, на карту стола — покрыть. Или коснитесь карты, потом стола.</p>
       <p>Стопку со стола перетащите в бито или к себе. Касание колоды — взять карту.</p>

@@ -108,6 +108,36 @@ section('Козырь бьёт, не-козырь нет; непокрытое �
   ok(intact(G), 'карты целы');
 }
 
+section('«Забирай»: подкидывающий больше не подкидывает — бот забирает сразу');
+{
+  const G = rig([['g7', 's7', 'h9'], ['r6', 'h10', 'g14']], ['r10', 'h7'], { empty: true, started: true, att: 0 });
+  G.players[1].bot = 3;
+  A(G, 0, { t: 'play', c: 'g7' });
+  ok(no(A(G, 0, { t: 'say', s: 'done' })), '«Забирай» до «Беру» — нельзя');
+  ok(A(G, 1, { t: 'say', s: 'take' }).ok, 'бот: «Беру»');
+  ok(no(A(G, 1, { t: 'say', s: 'done' })), '«Забирай» говорит только подкидывающий');
+  ok(A(G, 0, { t: 'say', s: 'done' }).ok && G.players[0].say === 'done', '«Забирай»');
+  ok(E.viewFor(G, 0).atk.includes(0), 'в виде игрока — кто подкидывает');
+  ok(A(G, 0, { t: 'play', c: 's7' }).ok && G.players[0].say === '', 'всё же подкинул — «Забирай» снимается');
+  const mem = E.newBotMem();
+  mem.sayAt = 1000; G.at = 1000;
+  ok(E.botStep(G, 1, mem, 1000 + 1500, () => 0.5) === null, 'бот ждёт: человек ещё может подкинуть');
+  ok(A(G, 0, { t: 'say', s: 'done' }).ok, '«Забирай» снова');
+  G.at = 1000;   // act() ставит текущее время — возвращаем «часы» проверки
+  const mv = E.botStep(G, 1, mem, 1000 + 400, () => 0.5);
+  ok(mv && mv.t === 'take', 'после «Забирай» бот забирает сразу');
+  ok(A(G, 1, mv).ok && G.players.every((p) => p.say === ''), 'забрал — «Беру» и «Забирай» сброшены');
+  ok(intact(G), 'карты целы');
+}
+{
+  const G = rig([['g7', 'h9'], ['r6', 'h10', 'g14']], ['r10', 'h7'], { empty: true, started: true, att: 0 });
+  G.players[1].bot = 3;
+  A(G, 0, { t: 'play', c: 'g7' });
+  A(G, 1, { t: 'say', s: 'take' });
+  const mem = E.newBotMem(); mem.sayAt = 1000; G.at = 1000;
+  ok(E.botStep(G, 1, mem, 2900, () => 0.5) === null && (E.botStep(G, 1, mem, 3100, () => 0.5) || {}).t === 'take', 'без «Забирай» — забирает через 2 секунды');
+}
+
 section('Лимиты: 5 в первом отбое, не больше карт у защитника');
 {
   const G = rig([['g6', 's6', 'h6', 'r6', 's7', 'h7'], ['g7', 'g8', 'g9', 'g10', 'g11', 'g12', 's14']], ['r10', 'h12'], { empty: true, started: true, att: 0 });

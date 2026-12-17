@@ -195,8 +195,12 @@ function botStep(G, pid, B, now, rnd) {
   // ---- отбиваюсь ----
   if (G.def === pid) {
     if (!unc.length) return now - G.at > 1200 && (G.table.length >= tableLimit(G) || !hand.length) ? { t: 'bito' } : null;
-    // сказал «беру» — ждёт, пока подкинут (людям — дольше)
-    if (P.say === 'take') return now - Math.max(B.sayAt, G.at) > (attackers(G).some((q) => !G.players[q].bot) ? 4500 : 2300) ? { t: 'take' } : null;
+    // сказал «беру» — ждёт 2 с после последней карты, пока подкинут; люди, сказавшие «Забирай», не ждутся
+    if (P.say === 'take') {
+      const wait = attackers(G).filter((q) => !G.players[q].bot && G.players[q].hand.length);
+      const ready = wait.length && wait.every((q) => G.players[q].say === 'done');
+      return now - Math.max(B.sayAt, G.at) > (ready ? 300 : 2000) ? { t: 'take' } : null;
+    }
     if (!hand.length) { B.sayAt = now; return { t: 'say', s: 'take' }; }
     // перевод
     const r0 = rankOf(G.table[0].a);
