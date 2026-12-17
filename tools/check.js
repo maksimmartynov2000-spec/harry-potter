@@ -27,7 +27,8 @@ const DEVICES = [
 ];
 
 // экран загрузки в проверках — 1,5 с вместо 18 (кроме проверки самой загрузки)
-const fastLoad = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('hpd:magicms', '1500'); } catch (e) { /* нет хранилища */ } });
+// короткая загрузка в проверках; если проверка сама поставила другое число — не трогаем
+const fastLoad = (ctx) => ctx.addInitScript(() => { try { if (!localStorage.getItem('hpd:magicms')) localStorage.setItem('hpd:magicms', '1500'); } catch (e) { /* нет хранилища */ } });
 async function open(w, h, opt) {
   opt = opt || {};
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: opt.scheme || 'light', deviceScaleFactor: 1, hasTouch: !opt.mouse, serviceWorkers: opt.sw ? 'allow' : 'block' });
@@ -111,10 +112,27 @@ async function lockTest() {
   const tl = Date.now();
   await sleep(1500);
   await shot(page, 'loading');
+  ok(await page.evaluate(() => !document.querySelector('.magic.tap') && getComputedStyle(document.querySelector('.mg-tap')).opacity === '0'), 'в начале загрузки подсказки «Коснитесь» нет');
+  await page.click('.magic');
+  ok(await page.evaluate(() => !!document.querySelector('.magic') && !document.querySelector('.magic.bye')), 'касание до подсказки — заставка не пропускается');
+  await page.waitForSelector('.magic.tap', { timeout: 20000 });
+  const dTap = Date.now() - tl;
+  ok(dTap >= 6500 && dTap < 10000, `«Коснитесь, чтобы начать» — с 7-й секунды (${(dTap / 1000).toFixed(1)} с)`);
+  await sleep(1600);
+  ok(await page.evaluate(() => +getComputedStyle(document.querySelector('.mg-tap')).opacity > 0.4), 'подсказка проявилась');
+  await shot(page, 'loading-tap');
   await magicGone(page);
-  const dt = Date.now() - tl + 1500;
-  ok(dt >= 17000 && dt < 26000, `загрузка — около 18 секунд (${(dt / 1000).toFixed(1)} с)`);
+  const dt = Date.now() - tl;
+  ok(dt >= 14000 && dt < 22000, `загрузка без касания — около 15 секунд (${(dt / 1000).toFixed(1)} с)`);
   ok(await until(page, () => App.screen === 'menu', null, 10000), 'после загрузки — меню');
+  // ещё раз: касание после подсказки сразу открывает игру
+  await page.reload();
+  await page.waitForSelector('.magic.tap', { timeout: 20000 });
+  const tt = Date.now();
+  await page.click('.magic');
+  await magicGone(page);
+  const dSkip = Date.now() - tt;
+  ok(dSkip < 1500 && await page.evaluate(() => App.screen === 'menu'), `касание — сразу меню (${dSkip} мс)`);
   ok(await page.evaluate(() => !document.documentElement.classList.contains('magic-on')), 'заставка погасла — фон страницы снова обычный');
   ok(await page.evaluate(() => DECK.ready && Object.keys(DECK.urls).length === 53), 'все 53 картинки на месте');
   ok(await until(page, () => store.get('crestq', '') === 'l2', null, 10000), 'медальон заменён более чётким (с крупной рубашки)');
@@ -641,8 +659,12 @@ async function selfUpdate() {
   ok(await page.textContent('#stVer') === 'Версия ' + v0, `в настройках — «Версия ${v0}»`);
   await page.evaluate(() => showMenu());
   BUILD = '2026-01-02·bbbbbbbb'; VER = String(v0 + 1);
+  // обычная загрузка — 30 с: после автообновления её быть не должно
+  await page.evaluate(() => localStorage.setItem('hpd:magicms', '30000'));
   await page.evaluate(() => window.__upd.check());
   ok(await until(page, () => window.__upd && window.__upd.build === '2026-01-02·bbbbbbbb' && App.screen === 'menu', null, 10000), 'новая сборка, в меню — обновилось само');
+  ok(await until(page, () => !document.querySelector('.magic'), null, 5000), 'после автообновления — короткая загрузка, без длинной заставки');
+  await page.evaluate(() => localStorage.setItem('hpd:magicms', '1500'));
   ok(await page.evaluate(() => window.__upd.ver) === String(v0 + 1), `номер версии после обновления — ${v0 + 1}`);
   await newSolo(page, 1, 36);
   await page.evaluate(() => { clearInterval(App.ctrl.loop); doAct({ t: 'draw' }); });

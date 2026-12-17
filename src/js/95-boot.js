@@ -94,9 +94,11 @@
     },
   };
 
+  // перезагрузка от автообновления: без длинной заставки (решение от 17.12.2026)
+  let afterUpd = false;
   if (UPD_ON) {
     const was = updGet();
-    if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 500); }
+    if (was && was.to === BUILD) { afterUpd = true; updPut(null); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 500); }
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);
@@ -121,7 +123,7 @@
   };
   document.body.dataset.felt = SET.felt;
   deckSavedKey().then((raw) => {
-    if (raw) { DECK.raw = raw; openDeck(route); } else splash(route);
+    if (raw) { DECK.raw = raw; openDeck(route, afterUpd); } else splash(route);
   }).catch(() => splash(route));
   // колода ещё не открыта на этом устройстве: короткая заставка, под ней — вопросы
   function splash(next) {

@@ -1,10 +1,14 @@
 // ===================== ЗАГРУЗКА: ночное небо, герб и золотое кольцо =====================
 // Показывается при каждом запуске. Пока колода расшифровывается и раскладывается, кольцо вокруг герба наполняется золотом,
-// на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс (решение владельца: 18 с — в 5 раз дольше первой версии).
-// Проверки (tools/check.js) укорачивают загрузку ключом hpd:magicms в localStorage, чтобы не ждать на каждом экране.
-// magicStart(min) → { set(доля 0…1), finish() → Promise, когда экран погас }.
+// на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс (решение от 17.12.2026: 15 с; было 18 с).
+// Когда колода загружена и прошло не меньше MAGIC_TAP мс (7 с), внизу мягко появляется «Коснитесь, чтобы начать»:
+// касание (или Enter, пробел) сразу открывает игру. После перезагрузки от автообновления — короткая загрузка MAGIC_QUICK
+// без подсказки (длинной заставки нет).
+// Проверки (tools/check.js) укорачивают загрузку ключом hpd:magicms в localStorage, чтобы не ждать на каждом экране;
+// подсказка тогда появляется на той же доле времени (7/15). Короткую загрузку ключ не меняет.
+// magicStart(min, quick) → { set(доля 0…1), finish() → Promise, когда экран погас }.
 
-const MAGIC_MIN = 18000, MAGIC_SPLASH = 13000;
+const MAGIC_MIN = 15000, MAGIC_SPLASH = 13000, MAGIC_TAP = 7000, MAGIC_QUICK = 1200;
 const magicMs = (ms) => { const t = +store.get('magicms', 0); return t > 0 ? t : ms; };
 const MAGIC_LINES = [
   'Зажигаем свечи в Большом зале…',
@@ -50,13 +54,16 @@ function magicHTML() {
       <p class="mg-line" id="mgLine">${MAGIC_LINES[0]}</p>
       <p class="mg-pct" id="mgPct">0 %</p></div>
     </div>
+    <p class="mg-tap" id="mgTap" aria-live="polite">Коснитесь, чтобы начать</p>
   </div>`;
 }
 
 const magicOff = () => { if (!document.querySelector('.magic')) document.documentElement.classList.remove('magic-on'); };
 
-function magicStart(min) {
-  min = magicMs(min == null ? MAGIC_MIN : min);
+function magicStart(min, quick) {
+  const base = min == null ? MAGIC_MIN : min;
+  min = quick ? MAGIC_QUICK : magicMs(base);
+  const tapAt = min === base ? MAGIC_TAP : min * MAGIC_TAP / MAGIC_MIN;
   const step = Math.max(1100, min / MAGIC_LINES.length);
   document.querySelectorAll('.magic').forEach((x) => x.remove());
   const wrap = document.createElement('div');
@@ -68,7 +75,7 @@ function magicStart(min) {
   document.documentElement.classList.add('magic-on');
   const arc = $('#mgArc', el), tip = $('#mgTip', el), line = $('#mgLine', el), pct = $('#mgPct', el);
   const t0 = performance.now();
-  let real = 0, shown = 0, ended = false, li = 0, lineAt = t0, raf = 0, resolveEnd = null;
+  let real = 0, shown = 0, ended = false, li = 0, lineAt = t0, raf = 0, resolveEnd = null, canTap = false, gone = false;
   const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   function frame(now) {
     const tp = ease(Math.min(1, (now - t0) / min));
@@ -88,24 +95,35 @@ function magicStart(min) {
       line.classList.add('out');
       setTimeout(() => { line.textContent = MAGIC_LINES[li]; line.classList.remove('out'); }, 260);
     }
+    // колода загружена и прошло 7 секунд — можно не ждать конца
+    if (!quick && ended && !canTap && now - t0 >= tapAt) { canTap = true; el.classList.add('tap'); }
     if (ended && shown >= 0.999) { done(); return; }
     raf = requestAnimationFrame(frame);
+  }
+  function bye() {
+    if (gone) return;
+    gone = true;
+    document.removeEventListener('keydown', onKey);
+    el.classList.add('bye');
+    setTimeout(() => { el.remove(); magicOff(); if (resolveEnd) resolveEnd(); }, 620);
   }
   function done() {
     cancelAnimationFrame(raf);
     el.classList.add('full');
     line.textContent = 'Колода готова';
-    setTimeout(() => {
-      el.classList.add('bye');
-      setTimeout(() => { el.remove(); magicOff(); if (resolveEnd) resolveEnd(); }, 620);
-    }, 380);
+    setTimeout(bye, 380);
   }
+  // касание после подсказки — сразу в игру
+  function skip() { if (!canTap || gone) return; cancelAnimationFrame(raf); bye(); }
+  function onKey(e) { if (canTap && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); skip(); } }
+  el.addEventListener('click', skip);
+  document.addEventListener('keydown', onKey);
   raf = requestAnimationFrame(frame);
   return {
     el,
     set(p) { real = Math.max(real, Math.min(1, p)); },
     finish() { ended = true; real = 1; return new Promise((r) => { resolveEnd = r; }); },
     // убрать сразу (ошибка загрузки)
-    drop() { cancelAnimationFrame(raf); el.remove(); magicOff(); },
+    drop() { cancelAnimationFrame(raf); gone = true; document.removeEventListener('keydown', onKey); el.remove(); magicOff(); },
   };
 }

@@ -130,15 +130,16 @@ function showLock(next) {
   void el;
 }
 
-// загрузка колоды — под экраном загрузки (44-magic.js); меню рисуется под ним и открывается, когда он гаснет
-async function openDeck(next) {
-  const m = magicStart();
+// загрузка колоды — под экраном загрузки (44-magic.js); меню рисуется под ним и открывается, когда он гаснет.
+// quick — после перезагрузки от автообновления: короткая загрузка без длинной заставки
+async function openDeck(next, quick) {
+  const m = magicStart(null, quick);
   try {
     await deckLoad((p) => m.set(p));
   } catch (e) {
     m.drop();
     show('lock', `<div class="page lock"><div class="wrap"><h1 class="title">Harry Potter</h1><p class="lead">Колода не загрузилась. Проверьте интернет и откройте приложение ещё раз.</p><div class="mbtns"><button class="btn" id="ldRe">Ещё раз</button></div></div></div>`);
-    $('#ldRe').onclick = () => openDeck(next);
+    $('#ldRe').onclick = () => openDeck(next, quick);
     return;
   }
   next();
