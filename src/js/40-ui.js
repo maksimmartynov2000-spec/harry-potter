@@ -27,7 +27,8 @@ function toast(text, ms) {
 }
 
 // ---------- появление экранов и окон: 0,2 с; касания не ждут, при «Уменьшении движения» — сразу ----------
-const calm = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calmMQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const calm = () => calmMQ.matches;
 function appear(el, from) {
   if (el && el.animate && !calm()) el.animate([Object.assign({ opacity: 0 }, from), { opacity: 1, translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
 }

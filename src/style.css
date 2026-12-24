@@ -200,7 +200,8 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .cd { position: absolute; border-radius: 5.2% / 3.6%; transform-origin: 50% 50%; will-change: transform; cursor: grab;
   --sh: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
 .cd .in { position: absolute; inset: 0; transform-style: preserve-3d; border-radius: inherit; }
-.cd img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; box-shadow: var(--sh); }
+/* will-change у сторон карты обязателен: без него браузер считает переворот сам, в каждом кадре */
+.cd img { will-change: transform; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; box-shadow: var(--sh); }
 .cd .b { transform: rotateY(180deg); background: #1a1d24; }
 .cd.down .in { transform: rotateY(180deg); }
 .cd.down .f { visibility: hidden; }

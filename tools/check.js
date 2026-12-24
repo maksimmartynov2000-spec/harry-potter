@@ -926,10 +926,11 @@ async function look() {
     const G = App.ctrl.G, cs = G.table.flatMap((p) => [p.a, p.d]).filter(Boolean);
     if (k === 'bito') G.disc.push(...cs); else G.players[to].hand.push(...cs);
     G.table = [];
+    const was = new Set(document.getAnimations());
     ev(G, { k, p: to, from: 'table', to: k === 'bito' ? 'disc' : 'h', cs });
     App.update();
-    const an = document.getAnimations().filter((a) => a.effect.target.closest('#cards')), tm = an.map((a) => a.effect.getComputedTiming());
-    return { n: cs.length, end: Math.max(...tm.map((t) => t.endTime)), waves: new Set(tm.map((t) => t.delay)).size, delay: Math.max(...tm.map((t) => t.delay)), d3: an.some((a) => JSON.stringify(a.effect.getKeyframes()).includes('perspective')), lift: an.some((a) => a.effect.getKeyframes().some((x) => x.scale && x.scale !== '1')) };
+    const an = document.getAnimations().filter((a) => !was.has(a) && a.effect.target.closest('#cards')), tm = an.map((a) => a.effect.getComputedTiming());
+    return { n: cs.length, end: Math.max(...tm.map((t) => t.endTime)), waves: new Set(an.map((a) => a.effect.getKeyframes()).filter((f) => f[0].transform && f[0].transform === f[1].transform).map((f) => f[1].offset.toFixed(3))).size, delay: Math.max(...tm.map((t) => t.delay)), d3: an.some((a) => JSON.stringify(a.effect.getKeyframes()).includes('perspective')), lift: an.some((a) => a.effect.getKeyframes().some((x) => x.scale && x.scale !== '1')), per: an.filter((a) => cs.includes(a.effect.target.closest('.cd').dataset.k)).length / cs.length, ends: new Set(tm.map((t) => Math.round(t.endTime))).size, gpu: getComputedStyle(document.querySelector('#cards .cd img')).willChange === 'transform' };
   }, [k, to]);
   // всё долетело, улетевшие карты убраны (на загруженной машине — чуть позже, поэтому ждём, а длительность меряет fly)
   const rest = (page) => until(page, () => document.querySelectorAll('#cards .cd').length === R.els.size && !document.getAnimations().some((a) => a.effect.target.closest('#cards')), null, 4000);
@@ -953,14 +954,16 @@ async function look() {
         await setTable(page, { n: 6, pairs: 6, att: 1, def: to === 1 ? 2 : to });
         await sleep(700);
         const r = await fly(page, k, to);
-        ok(r.n === 12 && r.end <= 600 && r.waves >= 6 && r.lift && (r.d3 || k === 'take' && !to), `двенадцать карт ${nm}: волной, весь перелёт ${Math.round(r.end)} мс`);
+        ok(r.n === 12 && r.end <= 600 && r.waves >= 6 && r.lift && (r.d3 || k === 'take' && !to) && r.per <= (k === 'take' && !to ? 1 : 2), `двенадцать карт ${nm}: волной, весь перелёт ${Math.round(r.end)} мс`);
+        // плавность на медленном процессоре: без delay, все финишируют разом, у сторон карты свой слой (иначе стили считаются в каждом кадре)
+        ok(!r.delay && r.ends <= 2 && r.gpu, `${nm}: полёт считает видеоускоритель`);
         ok(await rest(page) && await page.evaluate(intact), `${nm}: долетели, лишних карт на столе нет`);
       }
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await setTable(page, { n: 6, pairs: 6, att: 1, def: 2 });
       await sleep(400);
       const r = await fly(page, 'bito', 1);
-      ok(r.end <= 200 && !r.delay && !r.d3 && !r.lift, `«Уменьшение движения»: перелёт ${Math.round(r.end)} мс, без волны, подъёма и объёма`);
+      ok(r.end <= 200 && !r.waves && !r.d3 && !r.lift, `«Уменьшение движения»: перелёт ${Math.round(r.end)} мс, без волны, подъёма и объёма`);
       await over(page, 1);
       const e = await endState(page);
       ok(e.crest && !e.sparks && !e.run, `«Уменьшение движения»: конец партии сразу, без искр ${JSON.stringify(e)}`);
