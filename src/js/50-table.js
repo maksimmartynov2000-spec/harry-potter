@@ -42,6 +42,15 @@ function setHandOrder(v, list) {
 }
 
 // ---------- раскладка ----------
+// веер руки: поворот и опускание i-й карты из n; наклон — до 8°, край опускается не больше FAN_Y ширины карты
+const FAN_Y = 0.06;
+function fan(n, hw, i) {
+  const t = i - (n - 1) / 2, tm = Math.max(0.5, (n - 1) / 2), arc = Math.min(2.4, 16 / Math.max(1, n));
+  return { r: t * arc, y: 2 + t * t * Math.min(arc * 0.35, hw * FAN_Y / (tm * tm)) };
+}
+// на сколько угол крайней карты ниже середины веера — столько места держим под рукой
+const fanLow = (hw) => 3 + hw * FAN_Y + hw / 2 * Math.sin(8 * Math.PI / 180);
+
 function geom(v) {
   const W = window.innerWidth, H = window.innerHeight, ins = insets();
   const x0 = ins.l + 8, x1 = W - ins.r - 8, y0 = Math.max(ins.t, 6) + 2, y1 = H - Math.max(ins.b, 6) - 2;
@@ -51,12 +60,13 @@ function geom(v) {
   // верх: соперники
   const topH = land ? clamp(h * 0.19, 60, 128) : clamp(h * 0.14, 84, 156);
   // низ: моя рука и строка с именем
-  const barH = land ? 30 : 38;
+  // кнопки «Беру» и «Забирай» — 44 px; на низком экране строка ниже кнопки: та выступает вверх, под бито
+  const barH = land && h < 480 ? 30 : 46;
   let hw = Math.min(land ? h * 0.3 / AR : h * 0.205 / AR, w / (land ? 7.5 : 3.6), 150);
   const handH = hw * AR;
   G.top = { x: x0, y: y0, w, h: topH };
-  G.bar = { x: x0, y: y1 - handH - barH, w, h: barH };
-  G.handY = y1 - handH;
+  G.handY = Math.min(y1, H - fanLow(hw)) - handH;
+  G.bar = { x: x0, y: G.handY - barH, w, h: barH };
   G.hw = hw;
   const mid = { x: x0, y: y0 + topH + 4, w, h: G.bar.y - (y0 + topH + 4) - 4 };
   G.mid = mid;
@@ -147,11 +157,10 @@ function sceneOf(v, G) {
   const avail = G.x1 - G.x0 - hw * 0.12 - 8;
   const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
   const tw = hw + step * (n - 1);
-  const arc = Math.min(2.4, 22 / Math.max(1, n));
   hand.forEach((c, i) => {
-    const t = i - (n - 1) / 2;
+    const f = fan(n, hw, i);
     const lift = c === R.sel ? hw * AR * 0.2 : 0;
-    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + Math.abs(t) * Math.abs(t) * arc * 0.35 + 2 - lift, hw, t * arc, c, 40 + i, 'mine');
+    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + f.y - lift, hw, f.r, c, 40 + i, 'mine');
   });
   return S;
 }
@@ -182,23 +191,37 @@ function applySpec(el, s) {
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR = () => (reduceMotion() ? 120 : 330);
 
-// перелёт: элемент уже стоит в конце пути, анимируем из начала
+// положение p карты, которая по раскладке стоит в base
+function tfm(base, p) {
+  const dx = p.x + p.w / 2 - base.x - base.w / 2, dy = p.y + p.w * AR / 2 - base.y - base.w * AR / 2;
+  return `translate(${dx}px,${dy}px) scale(${p.w / base.w}) rotate(${p.r}deg)`;
+}
+// где карта видна прямо сейчас, если она в полёте (иначе null): новый полёт начинается отсюда, без прыжка
+function nowAt(o) {
+  const an = o.el._an, s = o.spec;
+  if (!an || (an.playState !== 'running' && an.playState !== 'paused')) return null;
+  const m = new DOMMatrixReadOnly(getComputedStyle(o.el).transform), w = s.w * Math.hypot(m.a, m.b);
+  return { x: s.x + s.w / 2 + m.e - w / 2, y: s.y + s.w * AR / 2 + m.f - w * AR / 2, w, r: Math.atan2(m.b, m.a) * 180 / Math.PI, face: s.face };
+}
+const stopFly = (el) => { if (el._an) { el._an.cancel(); el._an = null; } };
+const sameSpot = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.r - b.r) < 0.5;
+
+// перелёт: элемент уже стоит в конце пути (b), анимируем из начала (a)
 function flyFrom(el, a, b, flip, delay) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
-  const dx = ac.x - bc.x, dy = ac.y - bc.y, sc = a.w / b.w;
-  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
+  stopFly(el);
+  if (sameSpot(a, b) && !flip) return;
   const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
-  el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
+  el._an = el.animate([{ transform: tfm(b, a) }, { transform: tfm(b, b) }], opt);
   // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
-  if (Math.hypot(dx, dy) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
+  if (Math.hypot(a.x - b.x, a.y - b.y) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
   if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
 }
-// улетает и исчезает
-function flyAway(el, a, b, flip) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
+// улетает из a в b и исчезает; base — где элемент стоит по раскладке
+function flyAway(el, base, a, b, flip) {
+  stopFly(el);
   const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
   el.style.zIndex = 90;
-  const an = el.animate([{ transform: `rotate(${a.r}deg)`, opacity: 1 }, { transform: `translate(${bc.x - ac.x}px,${bc.y - ac.y}px) scale(${b.w / a.w}) rotate(${b.r}deg)`, opacity: b.fade ? 0 : 1 }], opt);
+  const an = el.animate([{ transform: tfm(base, a), opacity: 1 }, { transform: tfm(base, b), opacity: b.fade ? 0 : 1 }], opt);
   if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
   an.onfinish = () => el.remove();
   an.oncancel = () => el.remove();
@@ -230,11 +253,17 @@ function reconcile(v, G, evs, anim) {
     }
   }
   const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if (evs[i].k === 'draw' && evs[i].from === 'deck') return evs[i].p; return null; })();
+  // сначала прочитать, где летящие карты сейчас, потом двигать: иначе браузер пересчитывает страницу на каждой карте
+  const cur = new Map();
+  if (anim) for (const [k, o] of R.els) { const p = nowAt(o); if (p) cur.set(k, p); }
   let delay = 0;
   for (const [k, s] of S) {
     const o = R.els.get(k);
     if (o) {
-      const prev = o.el._drop || o.spec;
+      // летит туда же — пусть долетает
+      if (cur.has(k) && !o.el._drop && sameSpot(o.spec, s) && o.spec.face === s.face) { applySpec(o.el, s); o.spec = s; continue; }
+      const prev = o.el._drop || cur.get(k) || o.spec;
+      if (!anim) stopFly(o.el);
       if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
       applySpec(o.el, s);
       if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
@@ -261,7 +290,9 @@ function reconcile(v, G, evs, anim) {
     if (dst[k]) to = zoneSpec(G, v, dst[k].z, dst[k].p);
     else if (k === v.trump && lastDrawP != null) to = zoneSpec(G, v, 'h', lastDrawP);
     if (to && to.face === undefined) to.face = o.spec.face;
-    if (to) flyAway(o.el, o.el._drop || o.spec, to, !!o.spec.face && !to.face);
+    const from = o.el._drop || cur.get(k) || o.spec;
+    if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
+    if (to) flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face);
     else o.el.remove();
   }
 }
@@ -280,8 +311,8 @@ function seatTag(v, p) {
   return tags.join('');
 }
 function labels(v, G) {
-  const el = $('#lbl');
-  if (!el) return;
+  const seats = $('#lblS'), bar = $('#meBar');
+  if (!seats) return;
   let h = '';
   for (const p of others(v)) {
     const st = G.seats[p], P = v.players[p];
@@ -298,14 +329,14 @@ function labels(v, G) {
   // подкидываю, а отбивающийся сказал «Беру»: «Забирай» — больше не подкидываю
   const canDone = v.phase === 'play' && v.def != null && v.def !== v.me && v.players[v.def].say === 'take'
     && (v.atk || []).includes(v.me) && me.n > 0 && me.say !== 'done';
-  h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
-    + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}</span></div>`;
-  el.innerHTML = h;
-  const tk = $('#gTake');
-  if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
-  const dn = $('#gDone');
-  if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
+  putHTML(seats, h);
+  Object.assign(bar.style, { left: G.bar.x + 'px', top: G.bar.y + 'px', width: G.bar.w + 'px', height: G.bar.h + 'px' });
+  putHTML($('#meNm'), `<b>${esc(me.name)}</b>${seatTag(v, v.me)}`);
+  if (putHTML($('#meBtn'), `${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}`)) {
+    const tk = $('#gTake'), dn = $('#gDone');
+    if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+    if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
+  }
 }
 
 // зоны для перетаскивания — подсветка
@@ -321,7 +352,7 @@ function zones(G) {
 // ---------- экран партии ----------
 function gameShell() {
   show('game', `<div class="tbl" id="tbl">
-    <div id="zones"></div><div id="cards"></div><div id="lbl"></div>
+    <div id="zones"></div><div id="cards"></div><div id="lbl"><div id="lblS"></div><div class="mebar" id="meBar"><span class="nm" id="meNm"></span><span class="mb" id="meBtn"></span></div></div>
     <button type="button" class="gmenu" id="gMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="pop" id="pop" hidden></div><div class="banner" id="banner" hidden></div><div class="endov" id="endov" hidden></div>
   </div>`);

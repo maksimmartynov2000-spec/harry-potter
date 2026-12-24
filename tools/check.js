@@ -15,7 +15,9 @@ const { serve, unlock, magicGone, ROOT, WORK, TEST_A } = require('../tests/site'
 const QUICK = process.argv.includes('quick');
 const OUT = path.join(WORK, 'check');
 fs.mkdirSync(OUT, { recursive: true });
-const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+// page=путь — проверить другую сборку страницы (например, прежнюю версию: новые проверки ошибок на ней должны падать)
+const PAGE = (process.argv.find((a) => a.startsWith('page=')) || '').slice(5);
+const SRC = fs.readFileSync(PAGE ? path.resolve(PAGE) : path.join(ROOT, 'index.html'), 'utf8');
 let BUILD = '2026-01-01·aaaaaaaa', VER = '';   // VER пустой — номер версии как в сборке
 const SWSRC = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const RX_BUILD = /^(const BUILD = ')([^']*)/m;
@@ -653,6 +655,156 @@ async function takeDone() {
   await ctx.close();
 }
 
+// ---------- ошибки версии 12: не должны вернуться ----------
+// поставить стол: n карт у меня, пары на столе; боты стоят
+const setTable = (page, o) => page.evaluate((o) => {
+  clearInterval(App.ctrl.loop);
+  const G = App.ctrl.G, all = makeDeck(G.size).filter((x) => x !== G.trump);
+  G.players.forEach((p) => { p.hand = []; p.say = ''; p.place = 0; });
+  G.table = [];
+  for (let i = 0; i < (o.open || 0) + (o.pairs || 0); i++) G.table.push({ a: all.shift(), ap: 1, d: i < (o.pairs || 0) ? all.shift() : null, dp: i < (o.pairs || 0) ? o.def : null });
+  G.players[0].hand = all.splice(0, o.n);
+  for (let p = 1; p < G.players.length; p++) G.players[p].hand = all.splice(0, Math.min(5, Math.floor(all.length / (G.players.length - p))));
+  G.deck = [G.trump]; G.disc = all; G.started = true; G.open = false; G.first = null; G.phase = 'play';
+  G.att = o.att; G.def = o.def;
+  if (o.say) G.players[o.def].say = o.say;
+  App.update();
+}, o);
+
+async function bugs() {
+  console.log('Ошибки, исправленные в версии 13:');
+  const part = async (w, h, opt, fn) => {
+    const { ctx, page, errs } = await open(w, h, opt);
+    await unlock(page);
+    try { await fn(page, ctx); } catch (e) { ok(false, String(e.message || e).split('\n')[0]); }
+    ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+    await ctx.close();
+  };
+  await Promise.all([
+    part(393, 852, {}, async (page) => {
+      await newSolo(page, 3, 36);
+      await page.evaluate(() => gameMenu());
+      await page.click('#gmRules');
+      const n0 = await page.evaluate(() => App.ctrl.G.evn);
+      await sleep(5000);
+      ok(await page.evaluate((n) => App.screen === 'rules' && App.ctrl.G.evn > n, n0), 'правила из партии: боты ходят, а правила не закрываются');
+      await page.click('[data-back]', { timeout: 2000 });
+      ok(await page.evaluate(() => App.screen === 'game' && !!document.querySelector('#tbl') && R.v.evn === App.ctrl.G.evn), 'назад из правил — та же партия, стол свежий');
+    }),
+    part(393, 852, { mouse: true }, async (page) => {
+      await newSolo(page, 2, 36);
+      for (const [o, id, say] of [[{ n: 6, open: 1, att: 1, def: 0 }, '#gTake', 'take'], [{ n: 6, open: 1, att: 0, def: 1, say: 'take' }, '#gDone', 'done']]) {
+        await setTable(page, o);
+        await sleep(500);
+        const c = await center(page, id);
+        await page.mouse.move(c.x, c.y); await page.mouse.down();
+        // пока палец на кнопке, соперник взял карту — стол перерисовался
+        await page.evaluate(() => { const G = App.ctrl.G; G.players[2].hand.push(G.disc.pop()); App.update(); });
+        await page.mouse.up();
+        ok(await page.evaluate((s) => App.ctrl.G.players[0].say === s, say), `${id}: стол перерисовался под пальцем — нажатие не потерялось`);
+      }
+    }),
+    ...[[393, 852], [852, 393], [375, 667], [834, 1194]].map(([w, h]) => part(w, h, {}, async (page) => {
+      await newSolo(page, 2, 36);
+      const bad = [];
+      for (const [o, id] of [[{ n: 6, open: 6, att: 1, def: 0 }, '#gTake'], [{ n: 6, open: 6, att: 0, def: 1, say: 'take' }, '#gDone']]) {
+        await setTable(page, o);
+        await sleep(500);
+        const p = await page.evaluate((s) => {
+          const b = document.querySelector(s).getBoundingClientRect(), out = [];
+          if (b.height < 44 || b.width < 44) out.push(`${s} ${Math.round(b.width)}×${Math.round(b.height)}`);
+          if (b.right > innerWidth || b.bottom > innerHeight) out.push(s + ' за краем');
+          const hit = (e) => { const r = e.getBoundingClientRect(); return r.right > b.left + 1 && r.left < b.right - 1 && r.bottom > b.top + 1 && r.top < b.bottom - 1; };
+          for (const e of document.querySelectorAll('.cd, #zDisc')) if (hit(e)) out.push(s + ' лежит на ' + (e.dataset.k || 'бито'));
+          return out;
+        }, id);
+        bad.push(...p);
+      }
+      ok(!bad.length, `${w}×${h}: «Беру» и «Забирай» не меньше 44 px и никого не закрывают ${bad.join(', ')}`);
+    })),
+    part(852, 393, {}, async (page) => {
+      await page.evaluate(() => { SET.name = 'Аня'; netMenu('mqtt'); });
+      await installFakeSolo(page);
+      await page.click('#nHost');
+      await page.evaluate(() => window.scrollTo(0, 200));
+      const y = await page.evaluate(() => { window.__b = document.querySelector('#lbGo'); return window.scrollY; });
+      await sleep(8800);
+      ok(y > 50 && await page.evaluate((v) => window.scrollY === v && window.__b === document.querySelector('#lbGo'), y), 'лобби хозяина: 9 с ничего не дёргается, прокрутка на месте');
+      await page.evaluate(() => { const c = App.ctrl; c.members.push({ dev: 'x', name: 'Боря', pid: null, last: Date.now() }); showLobbyHost(); });
+      ok(await page.evaluate((v) => window.scrollY === v && /Боря/.test(document.querySelector('.plist').textContent), y), 'пришёл гость — он в списке, прокрутка на месте');
+    }),
+    part(393, 852, {}, async (page) => {
+      const offer = await page.evaluate(async () => { SET.name = 'Боря'; window.__L = await P2P.offer(Net.newCode()); return window.__L.text; });
+      await page.evaluate(() => { wifiGuestJoin(null); });
+      await page.click('#wjTxt');
+      await page.fill('#wjIn', offer);
+      await page.click('#wjOk');
+      const shown = await until(page, () => !!document.querySelector('.qrbox svg'), null, 12000);
+      await sleep(5000);
+      ok(shown && await page.evaluate(() => !!document.querySelector('.qrbox svg')), 'гость по Wi‑Fi: QR-код ответа не исчезает, пока его сканируют');
+    }),
+    part(393, 852, {}, async (page) => {
+      await newSolo(page, 1, 36);
+      const jump = await page.evaluate(() => {
+        clearInterval(App.ctrl.loop);
+        const pos = () => { const o = {}; for (const e of document.querySelectorAll('.cd.mine')) { const r = e.getBoundingClientRect(); o[e.dataset.k] = [r.left + r.width / 2, r.top + r.height / 2]; } return o; };
+        let worst = 0;
+        for (let i = 0; i < 6; i++) {
+          const a = pos();
+          doAct({ t: 'draw' });
+          const b = pos();
+          for (const k in a) worst = Math.max(worst, Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]));
+          document.getAnimations().forEach((x) => { x.pause(); x.currentTime = 60; });
+        }
+        return worst;
+      });
+      ok(jump < 12, `быстрая раздача: карты в полёте не прыгают (${Math.round(jump)} px)`);
+      await page.evaluate(() => document.getAnimations().forEach((x) => x.finish()));
+      await sleep(100);
+      await setTable(page, { n: 6, pairs: 3, att: 1, def: 0 });
+      await sleep(600);
+      const shade = await page.evaluate(() => {
+        const cs = App.ctrl.G.table.map((p) => p.a);
+        act(App.ctrl.G, 1, { t: 'bito' }); App.update();
+        document.getAnimations().forEach((x) => { x.pause(); const t = x.effect.getComputedTiming(); x.currentTime = t.delay + t.duration * 0.22; });
+        let worst = 0;
+        for (const c of cs) {
+          const el = [...document.querySelectorAll('.cd')].find((e) => e.dataset.k === c);
+          if (!el) continue;
+          const face = Math.min(...[...el.querySelectorAll('img')].map((i) => i.getBoundingClientRect().width));
+          for (const e of [el, ...el.querySelectorAll('*')]) if (getComputedStyle(e).boxShadow !== 'none') worst = Math.max(worst, e.getBoundingClientRect().width - face);
+        }
+        return worst;
+      });
+      ok(shade < 10, `стол уходит в бито: тень не отстаёт от карты (${Math.round(shade)} px)`);
+    }),
+    part(1512, 900, { mouse: true }, async (page) => {
+      await newSolo(page, 1, 36);
+      await page.evaluate(() => { clearInterval(App.ctrl.loop); gameMenu(); });
+      await page.keyboard.press('Escape');
+      ok(await page.evaluate(() => !sheetOpen()), 'Esc закрывает меню партии');
+      await page.evaluate(() => { showMenu(); showMenu(); });
+      await page.click('#mSolo', { timeout: 2000 });
+      await page.keyboard.press('Escape');
+      ok(await page.evaluate(() => !sheetOpen() && App.screen === 'menu'), 'Esc закрывает вопрос «Новая партия?» — это «Отмена»');
+    }),
+  ]);
+  // низ руки
+  await Promise.all(DEVICES.map(([nm, w, h]) => part(w, h, {}, async (page) => {
+    await newSolo(page, 1, 52);
+    const out = [];
+    for (const n of [1, 6, 9, 12, 18, 24, 30]) {
+      await setTable(page, { n, att: 1, def: 0 });
+      await sleep(550);
+      const low = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.cd.mine')].map((e) => e.getBoundingClientRect().bottom)) - innerHeight);
+      if (low > 0.5) out.push(`${n} карт: +${Math.round(low)} px`);
+    }
+    ok(!out.length, `${nm}: рука целиком на экране ${out.join(', ')}`);
+  })));
+}
+// сеть без брокеров: сообщения никуда не уходят
+const installFakeSolo = (page) => page.evaluate(() => { Net.available = () => true; Net.room = (code, role, me, onMsg, onStatus) => { setTimeout(() => onStatus && onStatus(1, 1), 10); return { code, online: 1, total: 1, recheck() {}, close() {}, send() { return Promise.resolve(); } }; }; });
+
 // ---------- файлы сайта и номер версии ----------
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }).trimEnd(); } catch (e) { return null; } };
 function files() {
@@ -841,7 +993,7 @@ async function fromOld() {
   browser = await chromium.launch();
   try {
     const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
-    const parts = { files, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    const parts = { files, bugs, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
     for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
     for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }

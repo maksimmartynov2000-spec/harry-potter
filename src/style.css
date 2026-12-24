@@ -151,18 +151,19 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 #lbl { z-index: 3; pointer-events: none; }
 #zones { z-index: 1; pointer-events: none; }
 
+/* тень (--sh) — у самой стороны карты, а не у её места: в перевороте она поворачивается вместе с картой */
 .cd { position: absolute; border-radius: 5.2% / 3.6%; transform-origin: 50% 50%; will-change: transform; cursor: grab;
-  box-shadow: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
+  --sh: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
 .cd .in { position: absolute; inset: 0; transform-style: preserve-3d; border-radius: inherit; }
-.cd img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; }
+.cd img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; box-shadow: var(--sh); }
 .cd .b { transform: rotateY(180deg); background: #1a1d24; }
 .cd.down .in { transform: rotateY(180deg); }
 .cd.down .f { visibility: hidden; }
-.cd.sel { box-shadow: 0 0 0 2px var(--trim), 0 0 18px 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
-.cd.drag { z-index: 300 !important; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); cursor: grabbing; }
-.cd.on { box-shadow: 0 0 0 3px var(--trim), 0 0 24px 4px color-mix(in srgb, var(--trim) 80%, transparent); }
-.cd.ghost { opacity: .42; box-shadow: none; }
-.cd.opp { box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.cd.sel { --sh: 0 0 0 2px var(--trim), 0 0 18px 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
+.cd.drag { z-index: 300 !important; --sh: 0 14px 30px rgba(0, 0, 0, .55); cursor: grabbing; }
+.cd.on { --sh: 0 0 0 3px var(--trim), 0 0 24px 4px color-mix(in srgb, var(--trim) 80%, transparent); }
+.cd.ghost { opacity: .42; --sh: none; }
+.cd.opp { --sh: 0 1px 4px rgba(0, 0, 0, .45); }
 
 .zf, .zd, .zh { position: absolute; border-radius: 18px; transition: box-shadow .15s, background .15s; }
 .zf.on { background: color-mix(in srgb, var(--trim) 10%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 55%, transparent); }
@@ -171,7 +172,7 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .zd.on { background: color-mix(in srgb, var(--trim) 16%, transparent); border-color: var(--trim); }
 .zh.on { background: linear-gradient(to top, color-mix(in srgb, var(--trim) 22%, transparent), transparent); }
 
-.seat { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; display: block; }
+.seat { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0; color: inherit; cursor: default; display: block; }
 .seat .nm { position: absolute; left: 0; right: 0; top: 0; }
 .seat .nm, .mebar .nm { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .seat .nm b, .mebar .nm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -189,8 +190,8 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .dcnt { position: absolute; text-align: center; font-size: 13px; font-weight: 600; color: var(--trim); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 .mebar { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .mebar .nm { justify-content: flex-start; min-width: 0; }
-.mebar .mb { display: flex; gap: 8px; pointer-events: auto; }
-.tbl .btn.sm { min-height: 32px; padding: 3px 16px; border-radius: 16px; background: var(--trim); color: #1a1206; font-size: 14px; }
+.mebar .mb { display: flex; gap: 8px; pointer-events: auto; align-self: flex-end; }
+.tbl .btn.sm { min-height: 44px; padding: 3px 18px; border-radius: 22px; background: var(--trim); color: #1a1206; font-size: 14px; }
 .tbl .ico { min-width: 44px; height: 32px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--trim) 50%, transparent); background: rgba(0, 0, 0, .25); color: var(--trim); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 10px; }
 .gmenu { position: absolute; z-index: 5; left: calc(var(--sal) + 6px); top: calc(max(var(--sat), 6px) + 2px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .28); display: grid; place-items: center; cursor: pointer; }
 .gmenu svg { width: 22px; height: 22px; fill: none; stroke: var(--trim); stroke-width: 2; stroke-linecap: round; }

@@ -160,7 +160,7 @@ function previewOrder(d, i) {
     if (c === d.k || !o || !d.slots[j]) return;
     const ns = Object.assign({}, d.slots[j], { face: c });
     if (ns.x === o.spec.x && ns.y === o.spec.y) return;
-    const prev = o.spec;
+    const prev = nowAt(o) || o.spec;
     applySpec(o.el, ns);
     flyFrom(o.el, prev, ns, false);
     o.spec = ns;

@@ -19,7 +19,7 @@
   let updReg = null;
 
   // «занят»: идёт партия или сбор игроков, вопросы, заставка, открыто окно, колода ещё раскладывается
-  window.appBusy = () => !!App.ctrl || ['', 'game', 'lobby', 'lock'].includes(App.screen) || sheetOpen() || !DECK.ready || !!$('.magic');
+  window.appBusy = () => !!App.ctrl || ['', 'game', 'lobby', 'wjoin', 'lock'].includes(App.screen) || sheetOpen() || !DECK.ready || !!$('.magic');
   // экран, на который вернуться после обновления (партия сюда не попадает: пока она идёт, обновление ждёт).
   // restore получает данные прежней версии: незнакомое — в меню
   const SCREENS = {
