@@ -119,8 +119,10 @@ function targetAt(x, y) {
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
     // внизу, у руки — переставить карту: встаёт на ближайшее место
     if (y >= R.g.bar.y + 6 && d.slots && d.slots.length > 1 && d.slots.every(Boolean)) {
+      // рука в два ряда: палец выше нижнего ряда — ставим в верхний
+      const up = R.g.rows[0], low = R.g.rows.length > 1 && y > R.g.handY + R.g.peek;
       let best = 0, bd = Infinity;
-      d.slots.forEach((sl, i) => { const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
+      d.slots.forEach((sl, i) => { if (R.g.rows.length > 1 && (i >= up) !== low) return; const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
       return { t: 'order', i: best, el: null };
     }
     return null;

@@ -665,7 +665,7 @@ const setTable = (page, o) => page.evaluate((o) => {
   for (let i = 0; i < (o.open || 0) + (o.pairs || 0); i++) G.table.push({ a: all.shift(), ap: 1, d: i < (o.pairs || 0) ? all.shift() : null, dp: i < (o.pairs || 0) ? o.def : null });
   G.players[0].hand = all.splice(0, o.n);
   for (let p = 1; p < G.players.length; p++) G.players[p].hand = all.splice(0, Math.min(5, Math.floor(all.length / (G.players.length - p))));
-  G.deck = [G.trump]; G.disc = all; G.started = true; G.open = false; G.first = null; G.phase = 'play';
+  G.deck = o.dry ? [] : [G.trump]; G.disc = o.dry ? [G.trump, ...all] : all; G.started = true; G.open = false; G.first = null; G.phase = 'play';
   G.att = o.att; G.def = o.def;
   if (o.say) G.players[o.def].say = o.say;
   App.update();
@@ -801,6 +801,119 @@ async function bugs() {
     }
     ok(!out.length, `${nm}: рука целиком на экране ${out.join(', ')}`);
   })));
+}
+// ---------- рука в два ряда, телефон боком, подписи, переходы ----------
+async function hand() {
+  console.log('Большая рука, телефон боком, подписи и переходы:');
+  const rowsOf = (page) => page.evaluate(() => {
+    const o = handOrder(R.v), rows = [];
+    let prev = null;
+    for (const c of o) { const s = R.els.get(c).spec; if (!prev || s.x < prev.x) rows.push([]); rows[rows.length - 1].push(s); prev = s; }
+    return { n: rows.map((r) => r.length), step: Math.min(...rows.map((r) => (r.length > 1 ? r[1].x - r[0].x : 99))), in: o.every((c) => { const b = R.els.get(c).el.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1; }) };
+  });
+  await Promise.all([
+    ...[['iphone15', 393, 852, 10, 30], ['iphone-se', 375, 667, 10, 30], ['iphone15-land', 852, 393, 99, 28], ['ipadmini', 744, 1133, 99, 28], ['ipadpro11', 834, 1194, 99, 28], ['macbook', 1512, 900, 99, 28]].map(async ([nm, w, h, from, min]) => {
+      const { ctx, page, errs } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 1, 52);
+      const bad = [];
+      for (const n of [6, 9, 10, 14, 18]) {
+        await setTable(page, { n, open: 1, pairs: 2, att: 1, def: 0 });
+        await sleep(500);
+        const r = await rowsOf(page);
+        if (r.n.length !== (n >= from ? 2 : 1) || r.step < min || !r.in) bad.push(`${n}: ${JSON.stringify(r)}`);
+      }
+      ok(!bad.length, `${nm}: 6–18 карт — ${from < 99 ? 'с десяти карт два ряда' : 'один ряд'}, от каждой видно не меньше ${min} px ${bad.join(' ')}`);
+      await shot(page, `hand18-${nm}`);
+      const pr = await page.evaluate(layoutProblems);
+      ok(!pr.length && !errs.length, `${nm}: 18 карт — раскладка ${pr.concat(errs).join(', ')}`);
+      await ctx.close();
+    }),
+    // два ряда: выбрать, переставить между рядами, долгое касание, свайп, ход из верхнего ряда
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852, { mouse: true });
+      await unlock(page);
+      await newSolo(page, 1, 52);
+      await setTable(page, { n: 16, att: 0, def: 1, dry: 1 });
+      await sleep(600);
+      const o0 = await page.evaluate(() => handOrder(R.v));
+      const pt = (c) => page.evaluate((k) => { const s = R.els.get(k).spec; return { x: s.x + 14, y: s.y + 26 }; }, c);
+      const tapAt = async (c) => { const p = await pt(c); await page.mouse.click(p.x, p.y); await sleep(250); };
+      await tapAt(o0[2]);
+      ok(await page.evaluate((c) => R.sel === c, o0[2]), 'касание карты верхнего ряда — выбрана она');
+      await tapAt(o0[11]);
+      ok(await page.evaluate((c) => R.sel === c, o0[11]), 'касание карты нижнего ряда — выбрана она');
+      const move = async (c, to) => { const a = await pt(c); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 10, a.y + 4, { steps: 2 }); await page.mouse.move(to.x, to.y, { steps: 8 }); await sleep(80); await page.mouse.up(); await sleep(450); };
+      const mid = (c) => page.evaluate((k) => { const s = R.els.get(k).spec; return { x: s.x + s.w / 2, y: s.y + 26 }; }, c);
+      const low = await mid(o0[12]);
+      await move(o0[1], { x: low.x, y: low.y + 50 });
+      const o1 = o0.filter((c) => c !== o0[1]); o1.splice(12, 0, o0[1]);
+      ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), o1), 'карту из верхнего ряда перетащил в нижний — встала туда');
+      const top = await mid(o1[3]);
+      await move(o1[14], top);
+      const o2 = o1.filter((c) => c !== o1[14]); o2.splice(3, 0, o1[14]);
+      ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), o2), 'карту из нижнего ряда — в верхний');
+      const lp = await pt(o2[4]);
+      await page.mouse.move(lp.x, lp.y); await page.mouse.down(); await sleep(620); await page.mouse.up();
+      ok(await until(page, (c) => document.querySelector('#vwImg') && document.querySelector('#vwImg').dataset.c === c && document.querySelector('#vwImg').dataset.n === '16', o2[4]), 'долгое касание — эта карта на весь экран');
+      const st = await center(page, '#vwStage');
+      await page.mouse.move(st.x + 80, st.y); await page.mouse.down(); await page.mouse.move(st.x - 60, st.y, { steps: 6 }); await page.mouse.up(); await sleep(300);
+      ok(await page.evaluate((c) => document.querySelector('#vwImg').dataset.c === c, o2[5]), 'свайп — следующая по порядку руки');
+      await page.evaluate(() => closeSheet());
+      await move(o2[0], { x: 196, y: 380 });
+      ok(await page.evaluate((c) => App.ctrl.G.table[0] && App.ctrl.G.table[0].a === c && App.ctrl.G.players[0].hand.length === 15, o2[0]) && await page.evaluate(intact), 'карту из верхнего ряда — на стол: ход, карты целы');
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
+    // меню на телефоне: всё без прокрутки
+    ...[[852, 393], [667, 375], [375, 667], [393, 852]].map(async ([w, h]) => {
+      const { ctx, page, errs } = await open(w, h, { scheme: 'dark' });
+      await unlock(page);
+      await newSolo(page, 1, 36);
+      const cut = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || r.height < 44; }).map((e) => e.textContent.trim().slice(0, 24) || e.id), sel);
+      // окно выехало до конца
+      const settled = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).map((a) => a.finished.catch(() => 0))));
+      await page.evaluate(() => { clearInterval(App.ctrl.loop); App.ctrl.playersSheet = () => {}; gameMenu(); });
+      await settled();
+      const a = await cut('.sheet button, .sheet input');
+      await shot(page, `gmenu-${w}x${h}`);
+      ok(!a.length, `${w}×${h}: меню партии — всё на экране ${a.join(', ')}`);
+      await page.evaluate(() => { closeSheet(); store.set('net', { role: 'host', mode: 'mqtt', code: 'ABCDE', members: [] }); showMenu(); });
+      await settled();
+      const b = await cut('.menu button');
+      await shot(page, `menu-${w}x${h}`);
+      ok(!b.length, `${w}×${h}: главное меню с начатыми партиями — всё на экране ${b.join(', ')}`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    }),
+    // подписи растут с экраном; переходы не мешают касаниям; «Уменьшение движения»
+    ...[['iphone15', 393, 852, 14, 14], ['ipadpro11', 834, 1194, 18, 20], ['macbook', 1512, 900, 18, 20]].map(async ([nm, w, h, lo, hi]) => {
+      const { ctx, page } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 3, 36);
+      const fs_ = await page.evaluate(() => [parseFloat(getComputedStyle(document.querySelector('.seat .nm')).fontSize), parseFloat(getComputedStyle(document.querySelector('.mebar .nm')).fontSize)]);
+      ok(fs_.every((x) => x >= lo && x <= hi), `${nm}: имена ${fs_.join(' и ')} px`);
+      await ctx.close();
+    }),
+    (async () => {
+      const { ctx, page } = await open(393, 852);
+      await unlock(page);
+      const r = await page.evaluate(() => {
+        const run = () => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest('#app > *, #sheet') && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).map((a) => a.effect.getComputedTiming().endTime);
+        $('#mSet').click();
+        const a = run();
+        $('[data-back]').click();          // сразу, не дожидаясь проявления
+        const quick = App.screen === 'menu';
+        showMenu(); showMenu();
+        return { a, quick };
+      });
+      ok(r.a.length === 1 && r.a[0] <= 250 && r.quick, `переход между экранами — ${r.a[0]} мс, касания не ждут`);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await sleep(300);
+      ok(await page.evaluate(() => { showSettings(showMenu); gameMenu(); return document.getAnimations().filter((a) => a.playState === 'running' && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length === 0; }), '«Уменьшение движения» — экраны и окна сразу, без проявления');
+      await ctx.close();
+    })(),
+  ]);
 }
 // сеть без брокеров: сообщения никуда не уходят
 const installFakeSolo = (page) => page.evaluate(() => { Net.available = () => true; Net.room = (code, role, me, onMsg, onStatus) => { setTimeout(() => onStatus && onStatus(1, 1), 10); return { code, online: 1, total: 1, recheck() {}, close() {}, send() { return Promise.resolve(); } }; }; });
@@ -993,7 +1106,7 @@ async function fromOld() {
   browser = await chromium.launch();
   try {
     const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
-    const parts = { files, bugs, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    const parts = { files, bugs, hand, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
     for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
     for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }

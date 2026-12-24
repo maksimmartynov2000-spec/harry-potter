@@ -42,6 +42,10 @@ function setHandOrder(v, list) {
 }
 
 // ---------- раскладка ----------
+// рука в два ряда — только когда в один ряд от карты видно меньше HAND_MIN px (обычно телефон стоя, от 10 карт).
+// Порядок тот же: сначала верхний ряд слева направо, потом нижний; карты чуть мельче, верхний ряд выглядывает на HAND_PEEK высоты
+const HAND_MIN = 28, HAND_SMALL = 0.88, HAND_PEEK = 0.44;
+const handStep = (n, hw, w) => (n > 1 ? Math.min(hw * 0.74, (w - hw * 1.12 - 8) / (n - 1)) : 0);
 // веер руки: поворот и опускание i-й карты из n; наклон — до 8°, край опускается не больше FAN_Y ширины карты
 const FAN_Y = 0.06;
 function fan(n, hw, i) {
@@ -56,14 +60,21 @@ function geom(v) {
   const x0 = ins.l + 8, x1 = W - ins.r - 8, y0 = Math.max(ins.t, 6) + 2, y1 = H - Math.max(ins.b, 6) - 2;
   const w = x1 - x0, h = y1 - y0;
   const land = W > H * 1.05;
-  const G = { W, H, x0, x1, y0, y1, land };
+  // подписи растут вместе с экраном: телефон — 1, iPad — около 1,3, компьютер — 1,4
+  const ui = clamp(1 + (Math.min(W, H) - 600) / 750, 1, 1.4);
+  const G = { W, H, x0, x1, y0, y1, land, ui, nameH: 22 * ui };
   // верх: соперники
-  const topH = land ? clamp(h * 0.19, 60, 128) : clamp(h * 0.14, 84, 156);
+  const topH = land ? clamp(h * 0.19, 60, 128 + 60 * (ui - 1)) : clamp(h * 0.14, 84, 156 + 40 * (ui - 1));
   // низ: моя рука и строка с именем
   // кнопки «Беру» и «Забирай» — 44 px; на низком экране строка ниже кнопки: та выступает вверх, под бито
-  const barH = land && h < 480 ? 30 : 46;
+  const barH = land && h < 480 ? 30 : Math.max(46, 34 * ui);
   let hw = Math.min(land ? h * 0.3 / AR : h * 0.205 / AR, w / (land ? 7.5 : 3.6), 150);
-  const handH = hw * AR;
+  const n1 = v.hand.length, two = n1 > 1 && handStep(n1, hw, w) < HAND_MIN;
+  if (two) hw *= HAND_SMALL;
+  // ряды руки: сколько карт в каждом
+  G.rows = two ? [Math.ceil(n1 / 2), Math.floor(n1 / 2)] : [n1];
+  G.peek = two ? hw * AR * HAND_PEEK : 0;
+  const handH = hw * AR + G.peek;
   G.top = { x: x0, y: y0, w, h: topH };
   G.handY = Math.min(y1, H - fanLow(hw)) - handH;
   G.bar = { x: x0, y: G.handY - barH, w, h: barH };
@@ -112,7 +123,7 @@ function geom(v) {
   };
   // соперники: места по верху слева направо
   const opp = others(v), sx0 = x0 + 50, sw = (x1 - sx0) / Math.max(1, opp.length);
-  const ow = clamp((topH - 30) / AR, 20, 64);
+  const ow = clamp((topH - G.nameH - 8) / AR, 20, 64 * ui);
   G.seats = {};
   opp.forEach((p, i) => { G.seats[p] = { x: sx0 + i * sw, y: y0, w: sw, h: topH, ow, cx: sx0 + i * sw + sw / 2 }; });
   return G;
@@ -148,19 +159,17 @@ function sceneOf(v, G) {
     const fw = st.ow + step * (show - 1);
     for (let i = 0; i < show; i++) {
       const t = show > 1 ? i / (show - 1) - 0.5 : 0;
-      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + 22 + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
+      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + G.nameH + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
     }
   }
   // моя рука
   const hand = handOrder(v);
-  const hw = G.hw, n = hand.length;
-  const avail = G.x1 - G.x0 - hw * 0.12 - 8;
-  const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
-  const tw = hw + step * (n - 1);
-  hand.forEach((c, i) => {
-    const f = fan(n, hw, i);
+  const hw = G.hw;
+  hand.forEach((c, k) => {
+    const row = k < G.rows[0] ? 0 : 1, n = G.rows[row], i = row ? k - G.rows[0] : k;
+    const step = handStep(n, hw, G.x1 - G.x0), tw = hw + step * (n - 1), f = fan(n, hw, i);
     const lift = c === R.sel ? hw * AR * 0.2 : 0;
-    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + f.y - lift, hw, f.r, c, 40 + i, 'mine');
+    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + row * G.peek + f.y - lift, hw, f.r, c, 40 + k, 'mine');
   });
   return S;
 }
@@ -188,8 +197,7 @@ function applySpec(el, s) {
     el.setAttribute('aria-label', cardName(s.face));
   } else el.removeAttribute('aria-label');
 }
-const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DUR = () => (reduceMotion() ? 120 : 330);
+const DUR = () => (calm() ? 120 : 330);
 
 // положение p карты, которая по раскладке стоит в base
 function tfm(base, p) {
@@ -235,7 +243,7 @@ function zoneSpec(G, v, zone, p) {
   if (zone === 'h') {
     if (p === v.me) return { x: (G.x0 + G.x1) / 2 - G.hw / 2, y: G.handY, w: G.hw, r: 0 };
     const st = G.seats[p];
-    if (st) return { x: st.cx - st.ow / 2, y: st.y + 22, w: st.ow, r: 0, face: null };
+    if (st) return { x: st.cx - st.ow / 2, y: st.y + G.nameH, w: st.ow, r: 0, face: null };
   }
   return null;
 }
@@ -318,7 +326,7 @@ function labels(v, G) {
     const st = G.seats[p], P = v.players[p];
     h += `<button type="button" class="seat" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
       + `<span class="nm"><b>${esc(P.name)}</b></span>`
-      + `<span class="row" style="top:${22 + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
+      + `<span class="row" style="top:${G.nameH + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
       + '</button>';
   }
   if (v.deck > 0) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">${v.deck}</span>`;
@@ -329,6 +337,7 @@ function labels(v, G) {
   // подкидываю, а отбивающийся сказал «Беру»: «Забирай» — больше не подкидываю
   const canDone = v.phase === 'play' && v.def != null && v.def !== v.me && v.players[v.def].say === 'take'
     && (v.atk || []).includes(v.me) && me.n > 0 && me.say !== 'done';
+  $('#tbl').style.setProperty('--ui', G.ui.toFixed(3));
   putHTML(seats, h);
   Object.assign(bar.style, { left: G.bar.x + 'px', top: G.bar.y + 'px', width: G.bar.w + 'px', height: G.bar.h + 'px' });
   putHTML($('#meNm'), `<b>${esc(me.name)}</b>${seatTag(v, v.me)}`);

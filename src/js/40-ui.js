@@ -26,6 +26,12 @@ function toast(text, ms) {
   toastTm = setTimeout(() => { el.hidden = true; }, ms || 2400);
 }
 
+// ---------- появление экранов и окон: 0,2 с; касания не ждут, при «Уменьшении движения» — сразу ----------
+const calm = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function appear(el, from) {
+  if (el && el.animate && !calm()) el.animate([Object.assign({ opacity: 0 }, from), { opacity: 1, translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+}
+
 // ---------- окно снизу (sheet) ----------
 let sheetClose = null;
 function openSheet(html, opts) {
@@ -35,6 +41,8 @@ function openSheet(html, opts) {
   sh.innerHTML = html;
   sh.hidden = false; veil.hidden = false;
   sh.scrollTop = 0;
+  appear(veil, {});
+  appear(sh, { translate: opts.cls === 'zoomsh' ? '0 0' : '0 48px' });
   const close = () => {
     if (sheetClose !== close) return;
     sheetClose = null;
@@ -64,9 +72,12 @@ function show(screen, html) {
   App.screen = screen;
   document.body.classList.toggle('ingame', screen === 'game');
   document.body.dataset.felt = SET.felt;
-  const app = $('#app');
+  const app = $('#app'), was = app.dataset.scr || '';
   app.innerHTML = html;
   app._html = null;
+  app.dataset.scr = screen;
+  // тот же экран рисуется заново (или самый первый) — без проявления
+  if (was && was !== screen) appear(app.firstElementChild, { translate: screen === 'game' ? '0 0' : '0 10px' });
   window.scrollTo(0, 0);
   return app;
 }
