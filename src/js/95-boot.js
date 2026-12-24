@@ -1,130 +1,134 @@
-// ===================== ЗАПУСК, САМООБНОВЛЕНИЕ, РАБОТА БЕЗ ИНТЕРНЕТА =====================
-// В начале index.html лежит метка сборки <meta name="app-build">. При открытии, при возврате в приложение
-// и раз в 10 минут скачиваем начало свежего index.html и сравниваем метки. Нашлась новая сборка:
-// если вы ничем не заняты (меню, правила) — перезагружаемся сразу; если идёт партия — плашка «Обновить».
-// Партия сохраняется после каждого действия, так что обновление ничего не теряет и после него открывается снова.
+// ===================== ЗАПУСК, ОБНОВЛЕНИЕ В ФОНЕ, РАБОТА БЕЗ ИНТЕРНЕТА =====================
+// Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
+// Скачалась — включается, когда приложение свернули; не успела — когда в него вернулись и ещё не тронули;
+// или сама, при следующем запуске. Идёт партия — ждёт. После обновления — тот же экран и прокрутка, без заставки.
 
 (() => {
   'use strict';
   const BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
-  window.__BUILD = BUILD;
-  // номер версии для людей: «Версия 8»; растёт на 1 с каждым выпуском
+  // номер версии для людей — целое число: «Версия 12»; растёт на 1 с каждым выпуском. Метка BUILD — только для обновления
   const VER = (document.querySelector('meta[name="app-version"]') || {}).content || '';
   window.__VER = VER;
-  const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol);
-  const UPD_KEY = 'hpd:upd';
-  let updNew = null, updVer = '', updAt = 0, updBusy = false, updGoing = false;
+  const UPD_ON = !!BUILD && BUILD !== 'dev' && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
+  const sess = {
+    get(k) { try { return JSON.parse(sessionStorage.getItem('hpd:' + k) || 'null'); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem('hpd:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del(k) { try { sessionStorage.removeItem('hpd:' + k); } catch (e) { /* нет хранилища */ } },
+  };
+  let updNew = '';    // метка скачанной версии, которая ждёт включения
+  let updReg = null;
 
-  // «занят»: идёт партия или бой, открыто окно, курсор в поле ввода
-  window.appBusy = () => App.screen === 'game' || App.screen === 'lobby' || App.screen === 'lock' || sheetOpen() || !!App.ctrl;
+  // «занят»: идёт партия или сбор игроков, вопросы, заставка, открыто окно, колода ещё раскладывается
+  window.appBusy = () => !!App.ctrl || ['', 'game', 'lobby', 'lock'].includes(App.screen) || sheetOpen() || !DECK.ready || !!$('.magic');
+  // экран, на который вернуться после обновления (партия сюда не попадает: пока она идёт, обновление ждёт).
+  // restore получает данные прежней версии: незнакомое — в меню
+  const SCREENS = {
+    menu: () => showMenu(),
+    new: () => showNewSolo(),
+    rules: () => showRules(showMenu),
+    settings: () => showSettings(showMenu),
+    deck: () => showDeck(showMenu),
+    netmenu: (s) => { netMenu(s.mode === 'wifi' ? 'wifi' : 'mqtt'); if ($('#nCode')) $('#nCode').value = Net.normCode(s.code || ''); },
+  };
+  window.appScreen = {
+    save: () => ({ scr: App.screen, mode: $('#nJoinW') ? 'wifi' : 'mqtt', code: $('#nCode') ? $('#nCode').value : '' }),
+    restore: (s) => (s && Object.prototype.hasOwnProperty.call(SCREENS, s.scr) ? SCREENS[s.scr](s) : showMenu()),
+  };
   function isBusy() {
     const a = document.activeElement;
     if (a && (a.matches('input, textarea, select') || a.isContentEditable)) return true;
-    try { return !!window.appBusy(); } catch (e) { return false; }
+    try { return !!window.appBusy(); } catch (e) { return true; } // не поняли, занято ли, — не мешаем
   }
-  const updGet = () => { try { return JSON.parse(sessionStorage.getItem(UPD_KEY) || 'null'); } catch (e) { return null; } };
-  const updPut = (v) => { try { if (v) sessionStorage.setItem(UPD_KEY, JSON.stringify(v)); else sessionStorage.removeItem(UPD_KEY); } catch (e) { /* нет хранилища */ } };
 
-  async function updCheck(force) {
-    if (!UPD_ON || updBusy || updGoing || (!force && Date.now() - updAt < 60000) || navigator.onLine === false) return null;
-    updBusy = true; updAt = Date.now();
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    const tm = setTimeout(() => ctl && ctl.abort(), 9000);
-    let found = null;
+  // какая версия лежит на устройстве — отвечает sw.js
+  function updAsk() {
+    const c = navigator.serviceWorker.controller;
+    if (!c) return;
+    const ch = new MessageChannel();
+    ch.port1.onmessage = (e) => {
+      updNew = typeof e.data === 'string' && e.data !== BUILD ? e.data : '';
+      if (document.visibilityState !== 'visible') updGo();
+    };
+    c.postMessage('build', [ch.port2]);
+  }
+  // Есть ли на сайте версия новее: браузер сверяет короткий sw.js, остальное скачивается, только если она есть.
+  // Ответ: true — есть, false — нет, null — проверить не вышло.
+  async function updCheck() {
+    if (!UPD_ON || navigator.onLine === false) return null;
     try {
-      const r = await fetch(location.pathname + '?upd=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-4095' }, signal: ctl ? ctl.signal : undefined });
-      let txt = '';
-      if (r.body && r.body.getReader && typeof TextDecoder === 'function') {
-        const rd = r.body.getReader(), dec = new TextDecoder();
-        while (txt.length < 16384) {
-          const x = await rd.read();
-          if (x.done) break;
-          txt += dec.decode(x.value, { stream: true });
-          if (/name="app-version" content="[^"]*"/.test(txt)) break;   // идёт сразу за app-build
-        }
-        try { rd.cancel(); } catch (e) { /* уже закрыт */ }
-      } else txt = (await r.text()).slice(0, 16384);
-      const m = (r.ok || r.status === 206) && txt.match(/name="app-build" content="([^"]+)"/);
-      const v = txt.match(/name="app-version" content="([^"]+)"/);
-      if (m && m[1] !== BUILD && m[1] !== 'dev') { found = updNew = m[1]; updVer = v ? v[1] : ''; updTick(); }
-    } catch (e) { /* нет связи — проверим в следующий раз */ }
-    clearTimeout(tm); updBusy = false;
-    return found;
+      if (updReg) await updReg.update();
+      else { updReg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); updAsk(); }
+      return !!(updNew || (updReg.active && (updReg.installing || updReg.waiting)));
+    } catch (e) { return null; }
   }
-  function updTick() {
-    if (!updNew || updGoing) return;
-    const tried = updGet();
-    const looping = tried && tried.to === updNew && tried.n >= 2 && Date.now() - tried.at < 600000;
-    if (isBusy() || looping) updBar(true); else updGo();
-  }
+  // адрес без служебной метки
+  const query = () => location.search.slice(1).split('&').filter((p) => p && !/^(app-v=|v=\d{4}-\d\d-\d\d(·|%C2%B7))/i.test(p));
   function updGo() {
-    if (!updNew || updGoing) return;
-    updGoing = true;
-    const tried = updGet();
-    updPut({ to: updNew, at: Date.now(), n: tried && tried.to === updNew ? (tried.n || 0) + 1 : 1 });
-    if (App.ctrl && App.ctrl.save) App.ctrl.save();
-    // после обновления — сразу обратно в партию
-    try { if (App.ctrl) sessionStorage.setItem('hpd:resume', App.ctrl.kind === 'solo' ? 'solo' : 'net'); } catch (e) { /* нет хранилища */ }
-    toast('Обновляю приложение…', 2000);
-    setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(updNew) + location.hash), 500);
-  }
-  function updBar(on) {
-    let el = document.getElementById('updbar');
-    if (!on) { if (el) el.remove(); return; }
-    if (el) return;
-    el = document.createElement('div');
-    el.id = 'updbar';
-    el.setAttribute('role', 'status');
-    el.innerHTML = '<span><b>' + (updVer ? 'Вышла версия\u00a0' + esc(updVer) : 'Вышла новая версия') + '</b><small>Партия сохранится</small></span><button type="button" class="btn" data-upd="go">Обновить</button><button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
-    el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-upd]');
-      if (!b) return;
-      if (b.dataset.upd === 'go') updGo(); else { el.remove(); updNew = null; }
-    });
-    document.body.appendChild(el);
+    if (!updNew || isBusy()) return false;
+    const was = sess.get('upd');
+    if (was && was.to === updNew && Date.now() - was.at < 600000) return false; // только что пробовали, а версия прежняя: по кругу не ходим
+    const back = { screen: window.appScreen.save(), y: Math.round(window.scrollY), at: Date.now() };
+    if (!sess.set('back', back) || !sess.set('upd', { to: updNew, at: Date.now() })) return false;
+    location.replace(location.pathname + '?' + query().concat('app-v=' + encodeURIComponent(updNew)).join('&') + location.hash);
+    return true;
   }
   window.__upd = {
     get build() { return BUILD; }, get ver() { return VER; }, get on() { return UPD_ON; }, get found() { return updNew; },
-    check: () => updCheck(true), busy: isBusy,
+    check: updCheck, busy: isBusy,
     async manual() {
       if (!UPD_ON) { toast('Проверка работает только на сайте'); return; }
-      toast('Проверяю…', 1200);
-      const f = await updCheck(true);
-      if (!f) toast('Это последняя версия');
+      const r = await updCheck();
+      toast(r === null ? 'Не получилось проверить. Есть ли интернет?' : r ? 'Есть новая версия — включится, когда свернёте приложение' : 'Это последняя версия', 3500);
     },
   };
 
-  // перезагрузка от автообновления: без длинной заставки (решение от 17.12.2026)
-  let afterUpd = false;
   if (UPD_ON) {
-    const was = updGet();
-    if (was && was.to === BUILD) { afterUpd = true; updPut(null); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 500); }
-    if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
-    setTimeout(() => updCheck(true), 1500);
+    navigator.serviceWorker.addEventListener('controllerchange', updAsk);
+    updCheck();
+    // со значка приложение часто не открывается заново, а продолжается с прошлого раза — само за новой версией не сходит
+    document.addEventListener('visibilitychange', () => { if (!updGo() && document.visibilityState === 'visible') updCheck(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && !updGo()) updCheck(); });
+    window.addEventListener('online', updCheck);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(true); });
-    window.addEventListener('pageshow', (e) => { if (e.persisted) updCheck(true); });
-    window.addEventListener('online', () => updCheck(true));
-    // работа без интернета
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
   // уходим из приложения — сохранить партию
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && App.ctrl && App.ctrl.save) App.ctrl.save(); });
   window.addEventListener('pagehide', () => { if (App.ctrl && App.ctrl.save) App.ctrl.save(); });
 
-  // запуск: колода (ключ на устройстве или вопросы), потом меню или прерванная обновлением партия
-  const route = () => {
-    let back = '';
-    try { back = sessionStorage.getItem('hpd:resume') || ''; sessionStorage.removeItem('hpd:resume'); } catch (e) { /* нет хранилища */ }
-    if (back === 'solo' && resumeSolo()) return;
-    if (back === 'net' && store.get('net', null)) { netResume(); return; }
-    showMenu();
-  };
+  // обычный запуск: заставка и колода (ключ на устройстве или вопросы), потом меню
+  const start = () => deckSavedKey().then((raw) => {
+    if (raw) { DECK.raw = raw; openDeck(showMenu); } else splash(showMenu);
+  }).catch(() => splash(showMenu));
+
+  // после обновления: сразу прежний экран, колода раскладывается за ним. До её готовности касания не принимаем
+  // (доли секунды): партию без колоды открыть нельзя
+  async function reopen(back, game) {
+    const app = $('#app');
+    const draw = () => { window.appScreen.restore(back.screen); window.scrollTo({ top: back.y || 0, behavior: 'instant' }); };
+    const hold = (on) => { app.inert = on; app.style.pointerEvents = on ? 'none' : ''; };
+    if (!game && store.get('dk', '')) { hold(true); draw(); }
+    const raw = await deckSavedKey().catch(() => null);
+    if (!raw) { hold(false); showLock(showMenu); return; }
+    DECK.raw = raw;
+    await openDeck(() => {
+      // версии до 12-й обновлялись и посреди партии — вернуться в неё
+      if (game === 'solo' && resumeSolo()) return;
+      if (game === 'net' && store.get('net', null)) { netResume(); return; }
+      if (game || App.screen !== 'menu') draw(); // «Колоде» нужны картинки, а после неудачной загрузки на экране ошибка
+    }, true);
+    hold(false);
+  }
+
   document.body.dataset.felt = SET.felt;
-  deckSavedKey().then((raw) => {
-    if (raw) { DECK.raw = raw; openDeck(route, afterUpd); } else splash(route);
-  }).catch(() => splash(route));
+  const back = sess.get('back') || {};
+  let game = '';
+  try { game = sessionStorage.getItem('hpd:resume') || ''; } catch (e) { /* нет хранилища */ }
+  sess.del('back'); sess.del('resume');
+  const q = query().join('&');
+  if (location.search.slice(1) !== q) { try { history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (e) { /* не страшно */ } }
+  if (window.appUpdated) reopen(back, game); else start();
+
   // колода ещё не открыта на этом устройстве: короткая заставка, под ней — вопросы
   function splash(next) {
     const m = magicStart(MAGIC_SPLASH);

@@ -2,13 +2,12 @@
 // Показывается при каждом запуске. Пока колода расшифровывается и раскладывается, кольцо вокруг герба наполняется золотом,
 // на кончике — искра; внизу сменяются фразы. Не быстрее MAGIC_MIN мс (решение от 17.12.2026: 15 с; было 18 с).
 // Когда колода загружена и прошло не меньше MAGIC_TAP мс (7 с), внизу мягко появляется «Коснитесь, чтобы начать»:
-// касание (или Enter, пробел) сразу открывает игру. После перезагрузки от автообновления — короткая загрузка MAGIC_QUICK
-// без подсказки (длинной заставки нет).
+// касание (или Enter, пробел) сразу открывает игру. После фонового обновления заставки нет совсем (95-boot.js).
 // Проверки (tools/check.js) укорачивают загрузку ключом hpd:magicms в localStorage, чтобы не ждать на каждом экране;
-// подсказка тогда появляется на той же доле времени (7/15). Короткую загрузку ключ не меняет.
-// magicStart(min, quick) → { set(доля 0…1), finish() → Promise, когда экран погас }.
+// подсказка тогда появляется на той же доле времени (7/15).
+// magicStart(min) → { set(доля 0…1), finish() → Promise, когда экран погас }.
 
-const MAGIC_MIN = 15000, MAGIC_SPLASH = 13000, MAGIC_TAP = 7000, MAGIC_QUICK = 1200;
+const MAGIC_MIN = 15000, MAGIC_SPLASH = 13000, MAGIC_TAP = 7000;
 const magicMs = (ms) => { const t = +store.get('magicms', 0); return t > 0 ? t : ms; };
 const MAGIC_LINES = [
   'Зажигаем свечи в Большом зале…',
@@ -60,9 +59,9 @@ function magicHTML() {
 
 const magicOff = () => { if (!document.querySelector('.magic')) document.documentElement.classList.remove('magic-on'); };
 
-function magicStart(min, quick) {
+function magicStart(min) {
   const base = min == null ? MAGIC_MIN : min;
-  min = quick ? MAGIC_QUICK : magicMs(base);
+  min = magicMs(base);
   const tapAt = min === base ? MAGIC_TAP : min * MAGIC_TAP / MAGIC_MIN;
   const step = Math.max(1100, min / MAGIC_LINES.length);
   document.querySelectorAll('.magic').forEach((x) => x.remove());
@@ -96,7 +95,7 @@ function magicStart(min, quick) {
       setTimeout(() => { line.textContent = MAGIC_LINES[li]; line.classList.remove('out'); }, 260);
     }
     // колода загружена и прошло 7 секунд — можно не ждать конца
-    if (!quick && ended && !canTap && now - t0 >= tapAt) { canTap = true; el.classList.add('tap'); }
+    if (ended && !canTap && now - t0 >= tapAt) { canTap = true; el.classList.add('tap'); }
     if (ended && shown >= 0.999) { done(); return; }
     raf = requestAnimationFrame(frame);
   }

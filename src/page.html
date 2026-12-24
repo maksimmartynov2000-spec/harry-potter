@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="app-build" content="dev">
-<meta name="app-version" content="11">
+<meta name="app-version" content="12">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -22,9 +22,14 @@
   Harry Potter — «дурак» подкидной с переводом колодой с факультетами Хогвартса: против ботов, по Wi‑Fi и по интернету.
   Личный фанатский проект, некоммерческий. Картинки колоды лежат на сайте только зашифрованными (deck/).
   Этот файл собран из исходников в src/ командой python3 tools/build.py — руками его не править.
-  Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py.
+  Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py — ту же, что в sw.js.
   Номер версии (app-version) — сразу за ней: каждый выпуск (мердж в main) поднимает его на 1.
 -->
+<script>
+  // true — страница открылась после фонового обновления, false — обычный запуск. После обновления человек возвращается
+  // туда, где был, без заставки. Адрес с ?v=ДАТА·ХЭШ — так переходили на новую версию приложения до 12-й.
+  window.appUpdated = /[?&](app-v=|v=\d{4}-\d\d-\d\d(·|%C2%B7))/i.test(location.search);
+</script>
 <style>
 /*@CSS@*/
 </style>
