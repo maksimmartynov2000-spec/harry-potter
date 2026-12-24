@@ -8,17 +8,17 @@ function showMenu() {
   const solo = store.get('solo', null), net = store.get('net', null);
   const canSolo = gameOk(solo) && solo.phase !== 'over';
   const el = show('menu', `<div class="page menu"><div class="wrap">
-    <div class="crest">${crestHTML()}</div>
+    <div class="mhead"><div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
-    <p class="lead center">Дурак подкидной, с переводом</p>
-    <div class="mbtns">
+    <p class="lead center">Дурак подкидной, с переводом</p></div>
+    <div class="mbody"><div class="mbtns">
       ${canSolo ? '<button class="btn" id="mCont">Продолжить партию</button>' : ''}
       ${net ? `<button class="btn ${canSolo ? 'sec' : ''}" id="mNet">Вернуться в сетевую игру</button>` : ''}
       <button class="btn ${canSolo || net ? 'sec' : ''}" id="mSolo">Играть с ботами</button>
       <button class="btn sec" id="mWifi">По Wi‑Fi</button>
       <button class="btn sec" id="mInet">По интернету</button>
     </div>
-    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
+    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div></div>
   </div></div>`);
   if ($('#mCont')) $('#mCont').onclick = () => { if (!resumeSolo()) showMenu(); };
   if ($('#mNet')) $('#mNet').onclick = () => netResume();
@@ -117,12 +117,12 @@ function showSettings(back) {
 // меню во время партии
 function gameMenu() {
   const c = App.ctrl;
-  const s = openSheet(`<h2>Меню</h2>${settingsHTML()}
-    <div class="mbtns">
+  const s = openSheet(`<h2>Меню</h2><div class="gm"><div>${settingsHTML()}</div>
+    <div class="gm-b"><div class="mbtns">
       ${c && c.playersSheet ? '<button class="btn sec" id="gmPl">Игроки</button>' : ''}
       <button class="btn sec" id="gmRules">Правила</button>
       <button class="btn sec" id="gmExit">${c && c.kind === 'solo' ? 'В меню (партия сохранится)' : 'Выйти из игры'}</button>
-    </div><div class="acts"><button class="btn" data-close>Вернуться к игре</button></div>`, { onClose: () => { if (R.v) renderGame(R.v, true); } });
+    </div><div class="acts"><button class="btn" data-close>Вернуться к игре</button></div></div></div>`, { cls: 'gmsh', onClose: () => { if (R.v) renderGame(R.v, true); } });
   bindSettings();
   if ($('#gmPl')) $('#gmPl').onclick = () => { s.close(); c.playersSheet(); };
   $('#gmRules').onclick = () => {

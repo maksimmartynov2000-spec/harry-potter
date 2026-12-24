@@ -12,7 +12,7 @@ function load() {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f < '3').sort();
   const ctx = vm.createContext({ console, crypto: require('crypto').webcrypto, Date: FakeDate, Math });
   vm.runInContext(files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), ctx);
-  return vm.runInContext('({newGame, act, viewFor, botStep, botDelay, newBotMem, owedNow, drawDone, lowestTrumpHolder, attackers, makeDeck, beats, tableLimit, nextIn, BOT_LVL, HAND})', ctx);
+  return vm.runInContext('({newGame, act, viewFor, botStep, botDelay, newBotMem, owedNow, drawDone, lowestTrumpHolder, attackers, makeDeck, beats, tableLimit, nextIn, BOT_LVL, HAND, awaited})', ctx);
 }
 const E = load();
 
@@ -229,7 +229,40 @@ section('Конец партии, ничья, вид игрока');
   ok(v.ev.filter((e) => e.k === 'draw' && e.p === 0).every((e) => e.cs[0] === null), 'чужой добор — без карт');
 }
 
+section('Чей сейчас ход (подсветка места)');
+{
+  const who = (G, me) => E.awaited(E.viewFor(G, me || 0)).join(',');
+  const G = E.newGame({ players: [{ name: 'А' }, { name: 'Б' }, { name: 'В' }], size: 36, seed: 7 });
+  ok(who(G) === '0,1,2', 'раздача — ждут всех, кто ещё не набрал шесть');
+  for (let k = 0; k < 6; k++) { A(G, 0, { t: 'draw' }); A(G, 2, { t: 'draw' }); }
+  ok(who(G) === '1', 'двое набрали — ждут третьего');
+  for (let k = 0; k < 6; k++) A(G, 1, { t: 'draw' });
+  const lead = E.lowestTrumpHolder(G);
+  ok(who(G) === String(lead == null ? '0,1,2' : lead), 'все набрали — ждут младший козырь');
+  const R = rig([['g6', 'g7'], ['g9', 's6'], ['s7', 'r7']], ['r6'], { started: true, att: 0 });
+  R.deck = []; R.disc.push('r6');
+  ok(who(R) === '0', 'стол пуст — ждут того, кто ходит');
+  A(R, 0, { t: 'play', c: 'g6' });
+  ok(who(R) === '1', 'карта не покрыта — ждут отбивающегося');
+  A(R, 1, { t: 'say', s: 'take' });
+  ok(who(R) === '1', '«Беру» — стол забирает отбивающийся, ждут его');
+  A(R, 1, { t: 'say', s: '' });
+  A(R, 1, { t: 'cover', on: 'g6', c: 'g9' });
+  ok(who(R) === '0', 'всё покрыто — ждут того, кто ходил');
+  // не подсказка: у всех видно одно и то же, а карты в руке ни на что не влияют
+  const v = E.viewFor(R, 1);
+  ok(who(R, 0) === who(R, 1) && who(R, 1) === who(R, 2) && E.awaited(Object.assign({}, v, { hand: [] })).join() === E.awaited(v).join(), 'подсветка у всех одна и от карт в руке не зависит');
+  R.phase = 'over';
+  ok(who(R) === '', 'партия закончена — никого');
+}
+
 // ===================== боты =====================
+// может ли игрок сделать хоть что-нибудь по правилам (пробуем на копии)
+function canAct(G, pid) {
+  const hand = G.players[pid].hand, tries = [{ t: 'draw' }, { t: 'bito' }, { t: 'take' }, ...hand.map((c) => ({ t: 'play', c })), ...G.table.flatMap((p) => hand.map((c) => ({ t: 'cover', c, on: p.a })))];
+  return tries.some((a) => E.act(JSON.parse(JSON.stringify(G)), pid, a).ok);
+}
+let stats = { wait: 0 };
 function botGame(n, size, lvls, seed, rnd) {
   const G = E.newGame({ players: Array.from({ length: n }, (_, i) => ({ name: 'Б' + i, bot: lvls[i % lvls.length] })), size, seed });
   const mem = G.players.map(() => E.newBotMem());
@@ -245,6 +278,11 @@ function botGame(n, size, lvls, seed, rnd) {
         if (!r.ok) { bad = `ход ${JSON.stringify(a)}: ${r.why}`; break; }
         acted = true;
         if (!intact(G)) { bad = 'карты не сошлись после ' + JSON.stringify(a); break; }
+        if (G.phase === 'play' && seed % 5 === 0) {
+          const w = E.awaited(E.viewFor(G, 0));
+          if (!w.length || !w.every((q) => canAct(G, q))) { bad = `ждут ${w}, а ходить ему нечем`; break; }
+          stats.wait++;
+        }
       }
       mem[p].next = NOW + E.botDelay(a, G.players[p], rnd);
     }
@@ -259,7 +297,7 @@ section('Партии ботов');
 const N = +process.argv[2] || 40;
 let seedRnd = 12345;
 const rnd = () => { seedRnd = (seedRnd * 1103515245 + 12345) % 2147483648; return seedRnd / 2147483648; };
-const stats = { games: 0, fool: 0, draw: 0, lvlFool: [0, 0, 0, 0, 0, 0], lvlPlays: [0, 0, 0, 0, 0, 0] };
+stats = { wait: 0, games: 0, fool: 0, draw: 0, lvlFool: [0, 0, 0, 0, 0, 0], lvlPlays: [0, 0, 0, 0, 0, 0] };
 for (const n of [2, 3, 4]) {
   for (const size of [36, 52]) {
     let done = 0;
@@ -277,6 +315,7 @@ for (const n of [2, 3, 4]) {
   }
 }
 const pct = (l) => stats.lvlPlays[l] ? Math.round(100 * stats.lvlFool[l] / stats.lvlPlays[l]) + '%' : '—';
+ok(stats.wait > 100, `ждут всегда того, кто может ходить: ${stats.wait} положений`);
 console.log(`  партий ${stats.games}, ничьих ${stats.draw}`);
 console.log(`  остаётся дураком (доля партий): ${[1, 2, 3, 4, 5].map((l) => l + ' ур. — ' + pct(l)).join(', ')}`);
 

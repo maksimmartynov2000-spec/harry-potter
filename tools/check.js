@@ -15,7 +15,9 @@ const { serve, unlock, magicGone, ROOT, WORK, TEST_A } = require('../tests/site'
 const QUICK = process.argv.includes('quick');
 const OUT = path.join(WORK, 'check');
 fs.mkdirSync(OUT, { recursive: true });
-const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+// page=путь — проверить другую сборку страницы (например, прежнюю версию: новые проверки ошибок на ней должны падать)
+const PAGE = (process.argv.find((a) => a.startsWith('page=')) || '').slice(5);
+const SRC = fs.readFileSync(PAGE ? path.resolve(PAGE) : path.join(ROOT, 'index.html'), 'utf8');
 let BUILD = '2026-01-01·aaaaaaaa', VER = '';   // VER пустой — номер версии как в сборке
 const SWSRC = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const RX_BUILD = /^(const BUILD = ')([^']*)/m;
@@ -169,8 +171,11 @@ async function lockTest() {
 async function views() {
   console.log('Вид на устройствах (светлая и тёмная тема):');
   const list = QUICK ? DEVICES.filter((d) => d[0].startsWith('iphone15') || d[0].startsWith('ipadpro11')) : DEVICES;
-  for (const [nm, w, h] of list) {
-    for (const scheme of ['light', 'dark']) {
+  // по три экрана одновременно — так втрое быстрее
+  const jobs = list.flatMap((d) => ['light', 'dark'].map((scheme) => [...d, scheme]));
+  await Promise.all([0, 1, 2].map(async () => {
+    while (jobs.length) {
+      const [nm, w, h, scheme] = jobs.shift();
       const { ctx, page, errs } = await open(w, h, { scheme });
       await unlock(page);
       if (scheme === 'light' || nm === 'iphone15') {
@@ -219,7 +224,7 @@ async function views() {
       ok(!errs.length, `${nm} ${scheme}: без ошибок JS ${errs.join('; ')}`);
       await ctx.close();
     }
-  }
+  }));
 }
 
 // ---------- касания и перетаскивание ----------
@@ -653,6 +658,456 @@ async function takeDone() {
   await ctx.close();
 }
 
+// ---------- ошибки версии 12: не должны вернуться ----------
+// поставить стол: n карт у меня, пары на столе; боты стоят
+const setTable = (page, o) => page.evaluate((o) => {
+  clearInterval(App.ctrl.loop);
+  const G = App.ctrl.G, all = makeDeck(G.size).filter((x) => x !== G.trump);
+  G.players.forEach((p) => { p.hand = []; p.say = ''; p.place = 0; });
+  G.table = [];
+  for (let i = 0; i < (o.open || 0) + (o.pairs || 0); i++) G.table.push({ a: all.shift(), ap: 1, d: i < (o.pairs || 0) ? all.shift() : null, dp: i < (o.pairs || 0) ? o.def : null });
+  G.players[0].hand = all.splice(0, o.n);
+  for (let p = 1; p < G.players.length; p++) G.players[p].hand = all.splice(0, Math.min(5, Math.floor(all.length / (G.players.length - p))));
+  G.deck = o.dry ? [] : [G.trump]; G.disc = o.dry ? [G.trump, ...all] : all; G.started = true; G.open = false; G.first = null; G.phase = 'play';
+  G.att = o.att; G.def = o.def;
+  if (o.say) G.players[o.def].say = o.say;
+  App.update();
+}, o);
+
+async function bugs() {
+  console.log('Ошибки, исправленные в версии 13:');
+  const part = async (w, h, opt, fn) => {
+    const { ctx, page, errs } = await open(w, h, opt);
+    await unlock(page);
+    try { await fn(page, ctx); } catch (e) { ok(false, String(e.message || e).split('\n')[0]); }
+    ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+    await ctx.close();
+  };
+  await Promise.all([
+    part(393, 852, {}, async (page) => {
+      await newSolo(page, 3, 36);
+      await page.evaluate(() => gameMenu());
+      await page.click('#gmRules');
+      const n0 = await page.evaluate(() => App.ctrl.G.evn);
+      await sleep(5000);
+      ok(await page.evaluate((n) => App.screen === 'rules' && App.ctrl.G.evn > n, n0), 'правила из партии: боты ходят, а правила не закрываются');
+      await page.click('[data-back]', { timeout: 2000 });
+      ok(await page.evaluate(() => App.screen === 'game' && !!document.querySelector('#tbl') && R.v.evn === App.ctrl.G.evn), 'назад из правил — та же партия, стол свежий');
+    }),
+    part(393, 852, { mouse: true }, async (page) => {
+      await newSolo(page, 2, 36);
+      for (const [o, id, say] of [[{ n: 6, open: 1, att: 1, def: 0 }, '#gTake', 'take'], [{ n: 6, open: 1, att: 0, def: 1, say: 'take' }, '#gDone', 'done']]) {
+        await setTable(page, o);
+        await sleep(500);
+        const c = await center(page, id);
+        await page.mouse.move(c.x, c.y); await page.mouse.down();
+        // пока палец на кнопке, соперник взял карту — стол перерисовался
+        await page.evaluate(() => { const G = App.ctrl.G; G.players[2].hand.push(G.disc.pop()); App.update(); });
+        await page.mouse.up();
+        ok(await page.evaluate((s) => App.ctrl.G.players[0].say === s, say), `${id}: стол перерисовался под пальцем — нажатие не потерялось`);
+      }
+    }),
+    ...[[393, 852], [852, 393], [375, 667], [834, 1194]].map(([w, h]) => part(w, h, {}, async (page) => {
+      await newSolo(page, 2, 36);
+      const bad = [];
+      for (const [o, id] of [[{ n: 6, open: 6, att: 1, def: 0 }, '#gTake'], [{ n: 6, open: 6, att: 0, def: 1, say: 'take' }, '#gDone']]) {
+        await setTable(page, o);
+        await sleep(500);
+        const p = await page.evaluate((s) => {
+          const b = document.querySelector(s).getBoundingClientRect(), out = [];
+          if (b.height < 44 || b.width < 44) out.push(`${s} ${Math.round(b.width)}×${Math.round(b.height)}`);
+          if (b.right > innerWidth || b.bottom > innerHeight) out.push(s + ' за краем');
+          const hit = (e) => { const r = e.getBoundingClientRect(); return r.right > b.left + 1 && r.left < b.right - 1 && r.bottom > b.top + 1 && r.top < b.bottom - 1; };
+          for (const e of document.querySelectorAll('.cd, #zDisc')) if (hit(e)) out.push(s + ' лежит на ' + (e.dataset.k || 'бито'));
+          return out;
+        }, id);
+        bad.push(...p);
+      }
+      ok(!bad.length, `${w}×${h}: «Беру» и «Забирай» не меньше 44 px и никого не закрывают ${bad.join(', ')}`);
+    })),
+    part(852, 393, {}, async (page) => {
+      await page.evaluate(() => { SET.name = 'Аня'; netMenu('mqtt'); });
+      await installFakeSolo(page);
+      await page.click('#nHost');
+      await page.evaluate(() => window.scrollTo(0, 200));
+      const y = await page.evaluate(() => { window.__b = document.querySelector('#lbGo'); return window.scrollY; });
+      await sleep(8800);
+      ok(y > 50 && await page.evaluate((v) => window.scrollY === v && window.__b === document.querySelector('#lbGo'), y), 'лобби хозяина: 9 с ничего не дёргается, прокрутка на месте');
+      await page.evaluate(() => { const c = App.ctrl; c.members.push({ dev: 'x', name: 'Боря', pid: null, last: Date.now() }); showLobbyHost(); });
+      ok(await page.evaluate((v) => window.scrollY === v && /Боря/.test(document.querySelector('.plist').textContent), y), 'пришёл гость — он в списке, прокрутка на месте');
+    }),
+    part(393, 852, {}, async (page) => {
+      const offer = await page.evaluate(async () => { SET.name = 'Боря'; window.__L = await P2P.offer(Net.newCode()); return window.__L.text; });
+      await page.evaluate(() => { wifiGuestJoin(null); });
+      await page.click('#wjTxt');
+      await page.fill('#wjIn', offer);
+      await page.click('#wjOk');
+      const shown = await until(page, () => !!document.querySelector('.qrbox svg'), null, 12000);
+      await sleep(5000);
+      ok(shown && await page.evaluate(() => !!document.querySelector('.qrbox svg')), 'гость по Wi‑Fi: QR-код ответа не исчезает, пока его сканируют');
+    }),
+    part(393, 852, {}, async (page) => {
+      await newSolo(page, 1, 36);
+      const jump = await page.evaluate(() => {
+        clearInterval(App.ctrl.loop);
+        const pos = () => { const o = {}; for (const e of document.querySelectorAll('.cd.mine')) { const r = e.getBoundingClientRect(); o[e.dataset.k] = [r.left + r.width / 2, r.top + r.height / 2]; } return o; };
+        let worst = 0;
+        for (let i = 0; i < 6; i++) {
+          const a = pos();
+          doAct({ t: 'draw' });
+          const b = pos();
+          for (const k in a) worst = Math.max(worst, Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]));
+          document.getAnimations().forEach((x) => { x.pause(); x.currentTime = 60; });
+        }
+        return worst;
+      });
+      ok(jump < 12, `быстрая раздача: карты в полёте не прыгают (${Math.round(jump)} px)`);
+      await page.evaluate(() => document.getAnimations().forEach((x) => x.finish()));
+      await sleep(100);
+      await setTable(page, { n: 6, pairs: 3, att: 1, def: 0 });
+      await sleep(600);
+      const shade = await page.evaluate(() => {
+        const cs = App.ctrl.G.table.map((p) => p.a);
+        act(App.ctrl.G, 1, { t: 'bito' }); App.update();
+        document.getAnimations().forEach((x) => { x.pause(); const t = x.effect.getComputedTiming(); x.currentTime = t.delay + t.duration * 0.22; });
+        let worst = 0;
+        for (const c of cs) {
+          const el = [...document.querySelectorAll('.cd')].find((e) => e.dataset.k === c);
+          if (!el) continue;
+          const face = Math.min(...[...el.querySelectorAll('img')].map((i) => i.getBoundingClientRect().width));
+          for (const e of [el, ...el.querySelectorAll('*')]) if (getComputedStyle(e).boxShadow !== 'none') worst = Math.max(worst, e.getBoundingClientRect().width - face);
+        }
+        return worst;
+      });
+      ok(shade < 10, `стол уходит в бито: тень не отстаёт от карты (${Math.round(shade)} px)`);
+    }),
+    part(1512, 900, { mouse: true }, async (page) => {
+      await newSolo(page, 1, 36);
+      await page.evaluate(() => { clearInterval(App.ctrl.loop); gameMenu(); });
+      await page.keyboard.press('Escape');
+      ok(await page.evaluate(() => !sheetOpen()), 'Esc закрывает меню партии');
+      await page.evaluate(() => { showMenu(); showMenu(); });
+      await page.click('#mSolo', { timeout: 2000 });
+      await page.keyboard.press('Escape');
+      ok(await page.evaluate(() => !sheetOpen() && App.screen === 'menu'), 'Esc закрывает вопрос «Новая партия?» — это «Отмена»');
+    }),
+  ]);
+  // низ руки
+  await Promise.all(DEVICES.map(([nm, w, h]) => part(w, h, {}, async (page) => {
+    await newSolo(page, 1, 52);
+    const out = [];
+    for (const n of [1, 6, 9, 12, 18, 24, 30]) {
+      await setTable(page, { n, att: 1, def: 0 });
+      await sleep(550);
+      const low = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.cd.mine')].map((e) => e.getBoundingClientRect().bottom)) - innerHeight);
+      if (low > 0.5) out.push(`${n} карт: +${Math.round(low)} px`);
+    }
+    ok(!out.length, `${nm}: рука целиком на экране ${out.join(', ')}`);
+  })));
+}
+// ---------- рука в два ряда, телефон боком, подписи, переходы ----------
+async function hand() {
+  console.log('Большая рука, телефон боком, подписи и переходы:');
+  const rowsOf = (page) => page.evaluate(() => {
+    const o = handOrder(R.v), rows = [];
+    let prev = null;
+    for (const c of o) { const s = R.els.get(c).spec; if (!prev || s.x < prev.x) rows.push([]); rows[rows.length - 1].push(s); prev = s; }
+    return { n: rows.map((r) => r.length), step: Math.min(...rows.map((r) => (r.length > 1 ? r[1].x - r[0].x : 99))), in: o.every((c) => { const b = R.els.get(c).el.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1; }) };
+  });
+  await Promise.all([
+    ...[['iphone15', 393, 852, 10, 30], ['iphone-se', 375, 667, 10, 30], ['iphone15-land', 852, 393, 99, 28], ['ipadmini', 744, 1133, 99, 28], ['ipadpro11', 834, 1194, 99, 28], ['macbook', 1512, 900, 99, 28]].map(async ([nm, w, h, from, min]) => {
+      const { ctx, page, errs } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 1, 52);
+      const bad = [];
+      for (const n of [6, 9, 10, 14, 18]) {
+        await setTable(page, { n, open: 1, pairs: 2, att: 1, def: 0 });
+        await sleep(500);
+        const r = await rowsOf(page);
+        if (r.n.length !== (n >= from ? 2 : 1) || r.step < min || !r.in) bad.push(`${n}: ${JSON.stringify(r)}`);
+      }
+      ok(!bad.length, `${nm}: 6–18 карт — ${from < 99 ? 'с десяти карт два ряда' : 'один ряд'}, от каждой видно не меньше ${min} px ${bad.join(' ')}`);
+      await shot(page, `hand18-${nm}`);
+      const pr = await page.evaluate(layoutProblems);
+      ok(!pr.length && !errs.length, `${nm}: 18 карт — раскладка ${pr.concat(errs).join(', ')}`);
+      await ctx.close();
+    }),
+    // два ряда: выбрать, переставить между рядами, долгое касание, свайп, ход из верхнего ряда
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852, { mouse: true });
+      await unlock(page);
+      await newSolo(page, 1, 52);
+      await setTable(page, { n: 16, att: 0, def: 1, dry: 1 });
+      await sleep(600);
+      const o0 = await page.evaluate(() => handOrder(R.v));
+      const pt = (c) => page.evaluate((k) => { const s = R.els.get(k).spec; return { x: s.x + 14, y: s.y + 26 }; }, c);
+      const tapAt = async (c) => { const p = await pt(c); await page.mouse.click(p.x, p.y); await sleep(250); };
+      await tapAt(o0[2]);
+      ok(await page.evaluate((c) => R.sel === c, o0[2]), 'касание карты верхнего ряда — выбрана она');
+      await tapAt(o0[11]);
+      ok(await page.evaluate((c) => R.sel === c, o0[11]), 'касание карты нижнего ряда — выбрана она');
+      const move = async (c, to) => { const a = await pt(c); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 10, a.y + 4, { steps: 2 }); await page.mouse.move(to.x, to.y, { steps: 8 }); await sleep(80); await page.mouse.up(); await sleep(450); };
+      const mid = (c) => page.evaluate((k) => { const s = R.els.get(k).spec; return { x: s.x + s.w / 2, y: s.y + 26 }; }, c);
+      const low = await mid(o0[12]);
+      await move(o0[1], { x: low.x, y: low.y + 50 });
+      const o1 = o0.filter((c) => c !== o0[1]); o1.splice(12, 0, o0[1]);
+      ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), o1), 'карту из верхнего ряда перетащил в нижний — встала туда');
+      const top = await mid(o1[3]);
+      await move(o1[14], top);
+      const o2 = o1.filter((c) => c !== o1[14]); o2.splice(3, 0, o1[14]);
+      ok(await page.evaluate((o) => JSON.stringify(handOrder(R.v)) === JSON.stringify(o), o2), 'карту из нижнего ряда — в верхний');
+      const lp = await pt(o2[4]);
+      await page.mouse.move(lp.x, lp.y); await page.mouse.down(); await sleep(620); await page.mouse.up();
+      ok(await until(page, (c) => document.querySelector('#vwImg') && document.querySelector('#vwImg').dataset.c === c && document.querySelector('#vwImg').dataset.n === '16', o2[4]), 'долгое касание — эта карта на весь экран');
+      const st = await center(page, '#vwStage');
+      await page.mouse.move(st.x + 80, st.y); await page.mouse.down(); await page.mouse.move(st.x - 60, st.y, { steps: 6 }); await page.mouse.up(); await sleep(300);
+      ok(await page.evaluate((c) => document.querySelector('#vwImg').dataset.c === c, o2[5]), 'свайп — следующая по порядку руки');
+      await page.evaluate(() => closeSheet());
+      await move(o2[0], { x: 196, y: 380 });
+      ok(await page.evaluate((c) => App.ctrl.G.table[0] && App.ctrl.G.table[0].a === c && App.ctrl.G.players[0].hand.length === 15, o2[0]) && await page.evaluate(intact), 'карту из верхнего ряда — на стол: ход, карты целы');
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
+    // меню на телефоне: всё без прокрутки
+    ...[[852, 393], [667, 375], [375, 667], [393, 852]].map(async ([w, h]) => {
+      const { ctx, page, errs } = await open(w, h, { scheme: 'dark' });
+      await unlock(page);
+      await newSolo(page, 1, 36);
+      const cut = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || r.height < 44; }).map((e) => e.textContent.trim().slice(0, 24) || e.id), sel);
+      // окно выехало до конца
+      const settled = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).map((a) => a.finished.catch(() => 0))));
+      await page.evaluate(() => { clearInterval(App.ctrl.loop); App.ctrl.playersSheet = () => {}; gameMenu(); });
+      await settled();
+      const a = await cut('.sheet button, .sheet input');
+      await shot(page, `gmenu-${w}x${h}`);
+      ok(!a.length, `${w}×${h}: меню партии — всё на экране ${a.join(', ')}`);
+      await page.evaluate(() => { closeSheet(); store.set('net', { role: 'host', mode: 'mqtt', code: 'ABCDE', members: [] }); showMenu(); });
+      await settled();
+      const b = await cut('.menu button');
+      await shot(page, `menu-${w}x${h}`);
+      ok(!b.length, `${w}×${h}: главное меню с начатыми партиями — всё на экране ${b.join(', ')}`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    }),
+    // подписи растут с экраном; переходы не мешают касаниям; «Уменьшение движения»
+    ...[['iphone15', 393, 852, 14, 14], ['ipadpro11', 834, 1194, 18, 20], ['macbook', 1512, 900, 18, 20]].map(async ([nm, w, h, lo, hi]) => {
+      const { ctx, page } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 3, 36);
+      const fs_ = await page.evaluate(() => [parseFloat(getComputedStyle(document.querySelector('.seat .nm')).fontSize), parseFloat(getComputedStyle(document.querySelector('.mebar .nm')).fontSize)]);
+      ok(fs_.every((x) => x >= lo && x <= hi), `${nm}: имена ${fs_.join(' и ')} px`);
+      await ctx.close();
+    }),
+    (async () => {
+      const { ctx, page } = await open(393, 852);
+      await unlock(page);
+      const r = await page.evaluate(() => {
+        const run = () => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest('#app > *, #sheet') && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).map((a) => a.effect.getComputedTiming().endTime);
+        $('#mSet').click();
+        const a = run();
+        $('[data-back]').click();          // сразу, не дожидаясь проявления
+        const quick = App.screen === 'menu';
+        showMenu(); showMenu();
+        return { a, quick };
+      });
+      ok(r.a.length === 1 && r.a[0] <= 250 && r.quick, `переход между экранами — ${r.a[0]} мс, касания не ждут`);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await sleep(300);
+      ok(await page.evaluate(() => { showSettings(showMenu); gameMenu(); return document.getAnimations().filter((a) => a.playState === 'running' && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length === 0; }), '«Уменьшение движения» — экраны и окна сразу, без проявления');
+      await ctx.close();
+    })(),
+  ]);
+}
+// контраст надписей с тем, что под ними на самом деле: снимок без текста, худшие точки фона
+async function contrasts(page, sels) {
+  const els = await page.evaluate((sels) => {
+    const l = sels.map((s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { c: getComputedStyle(e).color, x: r.left, y: r.top, w: r.width, h: r.height }; });
+    const st = document.createElement('style'); st.id = 'noText'; st.textContent = `${sels.join(',')} { color: transparent !important; text-shadow: none !important; }`; document.head.append(st);
+    return l;
+  }, sels);
+  const png = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ([els, png]) => {
+    document.querySelector('#noText').remove();
+    const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
+    const cv = document.createElement('canvas'), k = im.width / innerWidth; cv.width = im.width; cv.height = im.height;
+    const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const L = (r, g, b) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    // цвет текста бывает и в виде color(srgb …) — переводим через холст
+    const rgb = (c) => { const q = document.createElement('canvas').getContext('2d'); q.fillStyle = c; q.fillRect(0, 0, 1, 1); return [...q.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    return els.map((e) => {
+      const t = L(...rgb(e.c)), d = x.getImageData(e.x * k, e.y * k, e.w * k, e.h * k).data, all = [];
+      for (let i = 0; i < d.length; i += 4) { const b = L(d[i], d[i + 1], d[i + 2]); all.push((Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05)); }
+      all.sort((a, b) => a - b);
+      return +all[Math.floor(all.length * 0.001)].toFixed(2);
+    });
+  }, [els, png]);
+}
+// ---------- вид и звук: полёт карт, конец партии, главное меню, звуки ----------
+async function look() {
+  console.log('Полёт карт, конец партии, меню и звуки:');
+  // стол уходит в бито / мне / сопернику — что запустилось на картах
+  const fly = (page, k, to) => page.evaluate(([k, to]) => {
+    const G = App.ctrl.G, cs = G.table.flatMap((p) => [p.a, p.d]).filter(Boolean);
+    if (k === 'bito') G.disc.push(...cs); else G.players[to].hand.push(...cs);
+    G.table = [];
+    const was = new Set(document.getAnimations());
+    ev(G, { k, p: to, from: 'table', to: k === 'bito' ? 'disc' : 'h', cs });
+    App.update();
+    const an = document.getAnimations().filter((a) => !was.has(a) && a.effect.target.closest('#cards')), tm = an.map((a) => a.effect.getComputedTiming());
+    return { n: cs.length, end: Math.max(...tm.map((t) => t.endTime)), waves: new Set(an.map((a) => a.effect.getKeyframes()).filter((f) => f[0].transform && f[0].transform === f[1].transform).map((f) => f[1].offset.toFixed(3))).size, delay: Math.max(...tm.map((t) => t.delay)), d3: an.some((a) => JSON.stringify(a.effect.getKeyframes()).includes('perspective')), lift: an.some((a) => a.effect.getKeyframes().some((x) => x.scale && x.scale !== '1')), per: an.filter((a) => cs.includes(a.effect.target.closest('.cd').dataset.k)).length / cs.length, ends: new Set(tm.map((t) => Math.round(t.endTime))).size, gpu: getComputedStyle(document.querySelector('#cards .cd img')).willChange === 'transform' };
+  }, [k, to]);
+  // всё долетело, улетевшие карты убраны (на загруженной машине — чуть позже, поэтому ждём, а длительность меряет fly)
+  const rest = (page) => until(page, () => document.querySelectorAll('#cards .cd').length === R.els.size && !document.getAnimations().some((a) => a.effect.target.closest('#cards')), null, 4000);
+  const over = (page, fool) => page.evaluate((f) => {
+    const G = App.ctrl.G;
+    G.phase = 'play'; App.update();
+    G.phase = 'over'; G.fool = f; G.table = []; G.deck = []; G.players.forEach((p, i) => { p.place = i === f ? 0 : 1; if (i !== f) p.hand = []; });
+    ev(G, { k: 'over', p: 0 });
+    App.update();
+  }, fool);
+  const endState = (page) => page.evaluate(() => {
+    const e = document.querySelector('#endov'), b = e.querySelector('.endbox').getBoundingClientRect(), btn = [...e.querySelectorAll('button')].map((x) => x.getBoundingClientRect());
+    return { crest: !!e.querySelector('.hcrest'), sparks: e.querySelectorAll('.eo-sp i').length, run: document.getAnimations().filter((a) => a.effect.target.closest('#endov')).length, fits: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth && btn.every((r) => r.height >= 44 && r.bottom <= innerHeight), end: Math.max(0, ...document.getAnimations().filter((a) => a.effect.target.closest('#endov')).map((a) => a.effect.getComputedTiming().endTime)) };
+  });
+  await Promise.all([
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852);
+      await unlock(page);
+      await newSolo(page, 2, 36);
+      for (const [k, to, nm] of [['bito', 1, 'в бито'], ['take', 0, 'мне'], ['take', 2, 'сопернику']]) {
+        await setTable(page, { n: 6, pairs: 6, att: 1, def: to === 1 ? 2 : to });
+        await sleep(700);
+        const r = await fly(page, k, to);
+        ok(r.n === 12 && r.end <= 600 && r.waves >= 6 && r.lift && (r.d3 || k === 'take' && !to) && r.per <= (k === 'take' && !to ? 1 : 2), `двенадцать карт ${nm}: волной, весь перелёт ${Math.round(r.end)} мс`);
+        // плавность на медленном процессоре: без delay, все финишируют разом, у сторон карты свой слой (иначе стили считаются в каждом кадре)
+        ok(!r.delay && r.ends <= 2 && r.gpu, `${nm}: полёт считает видеоускоритель`);
+        ok(await rest(page) && await page.evaluate(intact), `${nm}: долетели, лишних карт на столе нет`);
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await setTable(page, { n: 6, pairs: 6, att: 1, def: 2 });
+      await sleep(400);
+      const r = await fly(page, 'bito', 1);
+      ok(r.end <= 200 && !r.waves && !r.d3 && !r.lift, `«Уменьшение движения»: перелёт ${Math.round(r.end)} мс, без волны, подъёма и объёма`);
+      await over(page, 1);
+      const e = await endState(page);
+      ok(e.crest && !e.sparks && !e.run, `«Уменьшение движения»: конец партии сразу, без искр ${JSON.stringify(e)}`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
+    ...[['iphone-se', 375, 667], ['iphone-se-land', 667, 375], ['macbook', 1512, 900]].map(async ([nm, w, h]) => {
+      const { ctx, page, errs } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 2, 36);
+      await setTable(page, { n: 6, att: 0, def: 1 });
+      const res = [];
+      for (const [k, f] of [['победа', 1], ['дурак', 0], ['ничья', null]]) {
+        await over(page, f);
+        const e = await endState(page);
+        if (!(e.crest && (f === 1 ? e.sparks > 10 : !e.sparks) && e.end <= 2500 && e.run > 0)) res.push(k + ' ' + JSON.stringify(e));
+        await sleep(420);
+        if (!(await endState(page)).fits) res.push(k + ': не помещается');
+        await shot(page, `end-${nm}-${f == null ? 'draw' : f ? 'win' : 'lose'}`);
+      }
+      ok(!res.length, `${nm}: победа — искры, дурак и ничья — спокойно; всё на экране ${res.join('; ')}`);
+      // пересдача: перерисовка не трогает кнопку, нажать можно сразу
+      await over(page, 1);
+      ok(await page.evaluate(() => { const b = document.querySelector('#eoAgain'); App.update(); App.update(); const same = b === document.querySelector('#eoAgain'), id = App.ctrl.G.trump, g = App.ctrl.G; const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit !== b) return false; b.click(); return same && !!id && App.ctrl.G !== g && App.ctrl.G.phase === 'play' && document.querySelector('#endov').hidden; }), `${nm}: «Ещё партия» работает сразу, не дожидаясь искр`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    }),
+    // главное меню: по центру, читается в обеих темах
+    ...[[393, 852], [1512, 900]].flatMap(([w, h]) => ['light', 'dark'].map(async (scheme) => {
+      const { ctx, page } = await open(w, h, { scheme });
+      await unlock(page);
+      await sleep(300);
+      const gap = await page.evaluate(() => { const a = document.querySelector('.mhead').getBoundingClientRect(), b = document.querySelector('.links').getBoundingClientRect(); return { d: Math.abs(a.top - (innerHeight - b.bottom)), scroll: document.documentElement.scrollHeight - innerHeight, wide: document.documentElement.scrollWidth - innerWidth }; });
+      ok(gap.d <= 40 && gap.scroll <= 0 && gap.wide <= 0, `${w}×${h} ${scheme}: меню по центру ${JSON.stringify(gap)}`);
+      const c = await contrasts(page, ['.menu .title', '.menu .lead', '.menu .lnk']);
+      ok(c[0] >= 3 && c[1] >= 4.5 && c[2] >= 4.5, `${w}×${h} ${scheme}: контраст названия ${c[0]}, подписи ${c[1]}, ссылок ${c[2]}`);
+      await ctx.close();
+    })),
+    // чей ход: сияние под местом того, кого ждут, и под моей строкой; карт не касается
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852, { scheme: 'dark' });
+      await unlock(page);
+      await newSolo(page, 3, 36);
+      const lit = () => page.evaluate(() => { const on = [...document.querySelectorAll('#glow i')].filter((i) => +getComputedStyle(i).opacity > 0.95).map((i) => +i.dataset.p); return { on: on.sort().join(','), me: document.querySelector('#meBar').classList.contains('turn'), seats: [...document.querySelectorAll('.seat.turn')].map((s) => s.dataset.p).join(','), run: document.getAnimations().length }; });
+      const bad = [];
+      const say = async (nm, o, want) => {
+        await setTable(page, o);
+        await sleep(700);
+        const r = await lit(), seats = want.filter((p) => p).join(',');
+        if (r.on !== want.join(',') || r.me !== want.includes(0) || r.seats !== seats || r.run) bad.push(`${nm}: ${JSON.stringify(r)}`);
+      };
+      await say('отбиваюсь я', { n: 6, open: 1, att: 3, def: 0 }, [0]);
+      await say('отбивается соперник', { n: 6, open: 1, pairs: 1, att: 1, def: 2 }, [2]);
+      await say('«Беру» у соперника', { n: 6, open: 1, att: 0, def: 1, say: 'take' }, [1]);
+      await say('всё покрыто, ходил соперник', { n: 6, pairs: 2, att: 3, def: 0 }, [3]);
+      await say('всё покрыто, ходил я', { n: 6, pairs: 2, att: 0, def: 1 }, [0]);
+      await say('стол пуст, хожу я', { n: 6, att: 0, def: 1, dry: 1 }, [0]);
+      ok(!bad.length, `подсвечен тот, кого ждут, — и только он; ничего не мигает ${bad.join('; ')}`);
+      // не подсказка: чужая очередь или моя — карты на столе и в руке выглядят одинаково
+      const looks = () => page.evaluate(() => [...document.querySelectorAll('#cards .cd')].filter((e) => e.dataset.k.length < 4 && !/^(o|d)/.test(e.dataset.k)).map((e) => { const c = getComputedStyle(e), i = getComputedStyle(e.querySelector('.f')); return [e.dataset.k, e.className, c.opacity, c.filter, i.boxShadow, i.filter].join('|'); }).sort().join('\n'));
+      await setTable(page, { n: 6, open: 1, att: 3, def: 0 }); await sleep(500);
+      const a = await looks();
+      await page.evaluate(() => { App.ctrl.G.def = 2; App.ctrl.G.att = 1; App.update(); }); await sleep(500);
+      ok(a.split('\n').length >= 7 && a === await looks(), 'ход мой или чужой — карты выглядят одинаково, подсказок нет');
+      const low = [];
+      for (const f of ['gold', 'g', 's', 'r', 'h']) {
+        await page.evaluate((x) => { document.body.dataset.felt = x; }, f);
+        await setTable(page, { n: 6, open: 1, att: 3, def: 0 }); await sleep(450);
+        const me = await contrasts(page, ['.mebar .nm b']);
+        await setTable(page, { n: 6, open: 1, att: 1, def: 2 }); await sleep(450);
+        const op = await contrasts(page, ['.seat.turn .nm b']);
+        if (me[0] < 4.5 || op[0] < 4.5) low.push(`${f} ${me} ${op}`);
+      }
+      ok(!low.length, `имя того, чей ход, читается на всех пяти столах ${low.join('; ')}`);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await setTable(page, { n: 6, open: 1, att: 3, def: 0 });
+      const q = await page.evaluate(() => { App.ctrl.G.def = 1; App.update(); const g = [...document.querySelectorAll('#glow i.on')]; return g.length === 1 && g[0].dataset.p === '1' && getComputedStyle(g[0]).opacity === '1'; });
+      ok(q, '«Уменьшение движения»: подсветка есть и переходит сразу');
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
+    // звуки: рендерим в память и смотрим на волну
+    (async () => {
+      const { ctx, page } = await open(393, 852);
+      await unlock(page);
+      const r = await page.evaluate(async () => {
+        const render = async (name) => {
+          const c = new OfflineAudioContext(1, 44100 * 0.8, 44100), g = c.createGain(), b = c.createBuffer(1, 44100, 44100), d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          g.gain.value = 0.55; g.connect(c.destination);
+          const was = { ctx: SND.ctx, out: SND.out, noise: SND.noise };
+          Object.assign(SND, { ctx: c, out: g, noise: b });
+          SFX[name]();
+          Object.assign(SND, was);
+          return (await c.startRendering()).getChannelData(0);
+        };
+        const peak = (w, a, b) => { let m = 0; for (let i = Math.floor(a * 44100); i < Math.min(w.length, b * 44100); i++) m = Math.max(m, Math.abs(w[i])); return m; };
+        const out = {};
+        for (const n of ['card', 'cover', 'draw']) { const p = []; for (let i = 0; i < 10; i++) p.push(+peak(await render(n), 0, 0.8).toFixed(3)); out[n] = [Math.min(...p), Math.max(...p)]; }
+        const bito = []; for (let i = 0; i < 8; i++) { const w = await render('bito'); bito.push([peak(w, 0, 0.3), peak(w, 0.32, 0.37), peak(w, 0.38, 0.5), peak(w, 0.7, 0.8)]); }
+        out.bito = [0, 1, 2, 3].map((k) => +(bito.reduce((s, x) => s + x[k], 0) / 8).toFixed(3));
+        // звук выключен — ничего не создаётся
+        let made = 0;
+        const c = SND.ctx;
+        SND.ctx = { state: 'running', currentTime: 0, createOscillator() { made++; throw 0; }, createBufferSource() { made++; throw 0; } };
+        SET.sound = false; sfx('bito'); sfx('card'); const off = made;
+        SET.sound = true; SND.last = {}; sfx('bito'); const on = made;
+        SND.ctx = c;
+        return { ...out, off, on };
+      });
+      ok(['card', 'cover', 'draw'].every((n) => r[n][1] > r[n][0] * 1.05 && r[n][1] < 0.6 && r[n][0] > 0.01), `карты звучат каждый раз чуть по-разному, без перегруза ${JSON.stringify([r.card, r.cover, r.draw])}`);
+      ok(r.bito[2] > r.bito[1] * 1.5 && r.bito[2] < 0.5 && r.bito[3] < 0.01, `бито: шорох, потом мягкий хлопок приземления ${JSON.stringify(r.bito)}`);
+      ok(r.off === 0 && r.on > 0, 'звук выключен — молчат и новые звуки');
+      await ctx.close();
+    })(),
+  ]);
+}
+// сеть без брокеров: сообщения никуда не уходят
+const installFakeSolo = (page) => page.evaluate(() => { Net.available = () => true; Net.room = (code, role, me, onMsg, onStatus) => { setTimeout(() => onStatus && onStatus(1, 1), 10); return { code, online: 1, total: 1, recheck() {}, close() {}, send() { return Promise.resolve(); } }; }; });
+
 // ---------- файлы сайта и номер версии ----------
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }).trimEnd(); } catch (e) { return null; } };
 function files() {
@@ -841,7 +1296,7 @@ async function fromOld() {
   browser = await chromium.launch();
   try {
     const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
-    const parts = { files, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    const parts = { files, bugs, hand, look, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
     for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
     for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }

@@ -70,6 +70,7 @@ function resumeSolo() {
 App.update = () => {
   const c = App.ctrl;
   if (!c) return;
+  if (App.screen === 'rules') return;   // правила, открытые из партии: стол дорисуем, когда их закроют
   const v = c.view();
   if (!v) { if (c.waitScreen) c.waitScreen(); return; }
   if (!DECK.ready) { if (c.waitScreen) c.waitScreen(); return; }

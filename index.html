@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·72cdbbb2">
-<meta name="app-version" content="12">
+<meta name="app-build" content="2026-12-24·2d676ca0">
+<meta name="app-version" content="13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -36,13 +36,13 @@
   --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
   --bg: #f3ecdf; --ink: #22180c; --mut: #6d5f4a; --card: #fffaf1; --line: #e0d3bb;
-  --gold: #a87a26; --gold2: #d6ad5b; --btn: #7b1e24; --btnInk: #fff8ec; --warn: #9c1c22;
+  --gold: #a87a26; --goldT: #83590f; --gold2: #d6ad5b; --btn: #7b1e24; --btnInk: #fff8ec; --warn: #9c1c22;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0d1210; --ink: #efe6d3; --mut: #a59a84; --card: #18201c; --line: #2b3630; --gold: #d9b25c; --gold2: #f1d58e; --btn: #d6ad5b; --btnInk: #1b1206; --warn: #e0656a; color-scheme: dark; }
+  :root { --bg: #0d1210; --ink: #efe6d3; --mut: #a59a84; --card: #18201c; --line: #2b3630; --gold: #d9b25c; --goldT: #d9b25c; --gold2: #f1d58e; --btn: #d6ad5b; --btnInk: #1b1206; --warn: #e0656a; color-scheme: dark; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 var(--sans); -webkit-text-size-adjust: 100%; }
@@ -54,6 +54,21 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 /* ---------- страницы меню ---------- */
 .page { min-height: 100dvh; padding: calc(var(--sat) + 14px) calc(var(--sar) + 16px) calc(var(--sab) + 24px) calc(var(--sal) + 16px); }
 .wrap { max-width: 560px; margin: 0 auto; }
+/* главное меню: по центру экрана; за гербом — мягкое сияние, по фону — еле заметные звёзды (всё неподвижно) */
+.page.menu { --cr: 150px; --star: rgba(150, 104, 24, .34); --halo: rgba(222, 176, 84, .26); position: relative; display: grid; align-content: center; overflow: hidden; isolation: isolate; }
+.menu .crest { width: var(--cr); }
+.menu .wrap { width: 100%; }
+.mhead { position: relative; }
+.mhead::before { content: ""; position: absolute; z-index: -1; left: 50%; top: calc(14px + var(--cr) / 2); width: calc(var(--cr) * 3.2); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle closest-side, var(--halo) 0 22%, color-mix(in srgb, var(--halo) 45%, transparent) 48%, transparent 100%); }
+.page.menu::before { content: ""; position: absolute; z-index: -2; inset: 0; pointer-events: none;
+  /* под текстом звёзд нет: точка у слова читается как знак */
+  --hole: linear-gradient(#000 0 12%, transparent 20% 82%, #000 90%); -webkit-mask-image: var(--hole); mask-image: var(--hole);
+  background-image: radial-gradient(circle at 40px 70px, var(--star) 0 1.2px, transparent 2px), radial-gradient(circle at 210px 34px, var(--star) 0 .8px, transparent 1.6px), radial-gradient(circle at 128px 190px, var(--star) 0 1px, transparent 1.8px), radial-gradient(circle at 286px 262px, var(--star) 0 1.4px, transparent 2.2px), radial-gradient(circle at 22px 330px, var(--star) 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 90px 40px, var(--star) 0 .8px, transparent 1.5px), radial-gradient(circle at 390px 150px, var(--star) 0 1.2px, transparent 2px), radial-gradient(circle at 250px 420px, var(--star) 0 1px, transparent 1.8px);
+  background-size: 331px 397px, 331px 397px, 331px 397px, 331px 397px, 331px 397px, 467px 541px, 467px 541px, 467px 541px; }
+@media (prefers-color-scheme: dark) { .page.menu { --star: rgba(255, 238, 196, .42); --halo: rgba(214, 173, 91, .22); } }
+@media (min-width: 700px) and (min-height: 700px) { .page.menu { --cr: 196px; } .page.menu::before { --hole: radial-gradient(ellipse 480px 46% at 50% 50%, transparent 0 78%, #000 100%); } .menu .title { font-size: 48px; } }
 .crest { width: 150px; margin: 14px auto 4px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .28)); }
 
 /* ---------- герб (43-crest.js): медальон ---------- */
@@ -71,7 +86,7 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 @keyframes hcShine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
 @keyframes hcGlow { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(255, 226, 150, .55), 0 0 18px 2px rgba(255, 205, 110, .35); } 50% { box-shadow: 0 0 0 2px rgba(255, 236, 180, .9), 0 0 38px 8px rgba(255, 210, 120, .6); } }
 @media (prefers-reduced-motion: reduce) { .hcrest.live .hc-disc, .hcrest.live .hc-shine, .hc-img.new { animation: none; } .hcrest.live .hc-shine { display: none; } }
-.title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--gold); letter-spacing: .01em; }
+.title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--goldT); letter-spacing: .01em; }
 .lead { color: var(--mut); margin: 4px 0 22px; font-size: 17px; }
 .center { text-align: center; }
 .topbar { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -87,7 +102,7 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 .hint { color: var(--mut); font-size: 15px; margin: 8px 0 0; }
 .mbtns { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
 .links { display: flex; justify-content: center; gap: 22px; margin-top: 8px; }
-.lnk { border: 0; background: none; color: var(--gold); font-size: 17px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+.lnk { border: 0; background: none; color: var(--goldT); font-size: 17px; min-height: 44px; padding: 0 6px; cursor: pointer; }
 .btn { min-height: 52px; padding: 10px 18px; border-radius: 14px; border: 1px solid transparent; background: var(--btn); color: var(--btnInk); font-weight: 600; font-size: 17px; cursor: pointer; }
 .btn:disabled { opacity: .45; }
 .btn.sec { background: var(--card); color: var(--ink); border-color: var(--line); }
@@ -118,6 +133,36 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 .lock .panel { margin-top: 8px; }
 .loadbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 30px 0 10px; }
 .loadbar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+
+/* телефон боком: главное меню и меню партии — в две колонки, без прокрутки */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page.menu { padding-top: calc(var(--sat) + 8px); padding-bottom: calc(var(--sab) + 8px); }
+  .menu .wrap { max-width: 820px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: center; min-height: calc(100dvh - var(--sat) - var(--sab) - 16px); }
+  .page.menu { --cr: min(150px, 36vh); }
+  .menu .crest { margin-top: 0; }
+  .mhead::before { top: calc(var(--cr) / 2); }
+  .menu .title { font-size: 34px; }
+  .menu .lead { margin-bottom: 0; }
+  .menu .mbtns { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 4px; }
+  .menu .mbtns .btn { grid-column: 1 / -1; min-height: 46px; }
+  .menu .mbtns #mWifi, .menu .mbtns #mInet { grid-column: auto; }
+  .menu .links { margin-top: 0; }
+  .sheet.gmsh { width: min(820px, 100%); max-height: 100dvh; padding-top: 14px; padding-bottom: calc(var(--sab) + 12px); }
+  .gmsh h2 { margin-bottom: 6px; }
+  .gm { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px; }
+  .gm .field { margin-bottom: 8px; }
+  .gm .field > label { margin-bottom: 3px; }
+  .gm input[type=text] { min-height: 44px; padding: 6px 14px; }
+  .gm .mbtns { margin-top: 0; }
+  .gm .btn { min-height: 46px; width: 100%; }
+}
+/* маленький телефон стоя: меню партии целиком */
+@media (orientation: portrait) and (max-height: 700px) {
+  .sheet.gmsh { max-height: 96dvh; padding-top: 14px; padding-bottom: calc(var(--sab) + 12px); }
+  .gmsh .field, .gmsh .mbtns { margin-bottom: 8px; }
+  .gmsh .mbtns, .gmsh .acts { margin-top: 8px; }
+  .gmsh .btn { min-height: 46px; }
+}
 
 /* сетевые экраны */
 .code { font: 700 44px/1.1 var(--sans); letter-spacing: .22em; text-align: center; color: var(--gold); margin: 4px 0; }
@@ -179,37 +224,46 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
   radial-gradient(ellipse at 50% 45%, var(--felt1) 0%, color-mix(in srgb, var(--felt1) 55%, var(--felt2)) 45%, var(--felt2) 100%); }
 .tbl::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-#zones, #cards, #lbl { position: absolute; inset: 0; }
+#glow, #zones, #cards, #lbl { position: absolute; inset: 0; }
+/* чей сейчас ход: спокойное сияние под местом игрока; «Уменьшение движения» — то же, но без перехода */
+#glow { z-index: 1; pointer-events: none; }
+#glow i { position: absolute; opacity: 0; transition: opacity .35s ease; background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--trim) 60%, transparent), color-mix(in srgb, var(--trim) 32%, transparent) 52%, transparent); }
+#glow i.me { background: radial-gradient(ellipse 72% 50% at 22% 50%, color-mix(in srgb, var(--trim) 44%, transparent), color-mix(in srgb, var(--trim) 17%, transparent) 55%, transparent); }
+#glow i.on { opacity: 1; }
+.seat.turn .nm b, .mebar.turn .nm b { color: color-mix(in srgb, var(--trim) 25%, #fff); }
+@media (prefers-reduced-motion: reduce) { #glow i { transition: none; } }
 #cards { z-index: 2; }
 #lbl { z-index: 3; pointer-events: none; }
 #zones { z-index: 1; pointer-events: none; }
 
+/* тень (--sh) — у самой стороны карты, а не у её места: в перевороте она поворачивается вместе с картой */
 .cd { position: absolute; border-radius: 5.2% / 3.6%; transform-origin: 50% 50%; will-change: transform; cursor: grab;
-  box-shadow: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
+  --sh: 0 1px 1px rgba(0, 0, 0, .35), 0 3px 10px rgba(0, 0, 0, .32); }
 .cd .in { position: absolute; inset: 0; transform-style: preserve-3d; border-radius: inherit; }
-.cd img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; }
+/* will-change у сторон карты обязателен: без него браузер считает переворот сам, в каждом кадре */
+.cd img { will-change: transform; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; display: block; background: #f6efe1; box-shadow: var(--sh); }
 .cd .b { transform: rotateY(180deg); background: #1a1d24; }
 .cd.down .in { transform: rotateY(180deg); }
 .cd.down .f { visibility: hidden; }
-.cd.sel { box-shadow: 0 0 0 2px var(--trim), 0 0 18px 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
-.cd.drag { z-index: 300 !important; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); cursor: grabbing; }
-.cd.on { box-shadow: 0 0 0 3px var(--trim), 0 0 24px 4px color-mix(in srgb, var(--trim) 80%, transparent); }
-.cd.ghost { opacity: .42; box-shadow: none; }
-.cd.opp { box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.cd.sel { --sh: 0 0 0 2px var(--trim), 0 0 18px 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
+.cd.drag { z-index: 300 !important; --sh: 0 14px 30px rgba(0, 0, 0, .55); cursor: grabbing; }
+.cd.on { --sh: 0 0 0 3px var(--trim), 0 0 24px 4px color-mix(in srgb, var(--trim) 80%, transparent); }
+.cd.ghost { opacity: .42; --sh: none; }
+.cd.opp { --sh: 0 1px 4px rgba(0, 0, 0, .45); }
 
 .zf, .zd, .zh { position: absolute; border-radius: 18px; transition: box-shadow .15s, background .15s; }
 .zf.on { background: color-mix(in srgb, var(--trim) 10%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 55%, transparent); }
 .zd { border: 1.5px dashed color-mix(in srgb, var(--trim) 35%, transparent); display: grid; place-items: center; }
-.zd span { font-size: 12px; color: color-mix(in srgb, var(--trim) 55%, transparent); letter-spacing: .08em; text-transform: uppercase; }
+.zd span { font-size: calc(12px * var(--ui, 1)); color: color-mix(in srgb, var(--trim) 55%, transparent); letter-spacing: .08em; text-transform: uppercase; }
 .zd.on { background: color-mix(in srgb, var(--trim) 16%, transparent); border-color: var(--trim); }
 .zh.on { background: linear-gradient(to top, color-mix(in srgb, var(--trim) 22%, transparent), transparent); }
 
-.seat { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; display: block; }
+.seat { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0; color: inherit; cursor: default; display: block; }
 .seat .nm { position: absolute; left: 0; right: 0; top: 0; }
-.seat .nm, .mebar .nm { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.seat .nm, .mebar .nm { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: calc(14px * var(--ui, 1)); line-height: calc(18px * var(--ui, 1)); white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .seat .nm b, .mebar .nm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .tag { font-style: normal; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 8px; text-shadow: none; }
-.tbl .tag { color: #1a1206; background: #e8dcc0; }
+.tbl .tag { color: #1a1206; background: #e8dcc0; font-size: calc(12px * var(--ui, 1)); line-height: calc(16px * var(--ui, 1)); padding: 0 calc(6px * var(--ui, 1)); }
 .tbl .tag.att { background: var(--trim); }
 .tbl .tag.def { background: #f3eee2; }
 .tbl .tag.out { background: rgba(255, 255, 255, .25); color: #fff; }
@@ -217,13 +271,13 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .tbl .tag.say { display: inline-block; background: #f0c75a; color: #1a1206; animation: pop .25s cubic-bezier(.2, .8, .3, 1.3); }
 .seat .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 4px; z-index: 20; }
 .seat .row .tag { box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
-.seat .cnt { min-width: 26px; height: 22px; padding: 0 7px; border-radius: 11px; background: rgba(10, 10, 10, .78); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); }
+.seat .cnt { min-width: calc(26px * var(--ui, 1)); height: calc(22px * var(--ui, 1)); padding: 0 7px; border-radius: calc(11px * var(--ui, 1)); background: rgba(10, 10, 10, .78); color: #fff; font-size: calc(13px * var(--ui, 1)); font-weight: 700; line-height: calc(20px * var(--ui, 1)); text-align: center; border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); }
 @keyframes pop { from { transform: scale(.5); opacity: 0; } }
-.dcnt { position: absolute; text-align: center; font-size: 13px; font-weight: 600; color: var(--trim); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.dcnt { position: absolute; text-align: center; font-size: calc(13px * var(--ui, 1)); font-weight: 600; color: var(--trim); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 .mebar { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .mebar .nm { justify-content: flex-start; min-width: 0; }
-.mebar .mb { display: flex; gap: 8px; pointer-events: auto; }
-.tbl .btn.sm { min-height: 32px; padding: 3px 16px; border-radius: 16px; background: var(--trim); color: #1a1206; font-size: 14px; }
+.mebar .mb { display: flex; gap: 8px; pointer-events: auto; align-self: flex-end; }
+.tbl .btn.sm { min-height: 44px; padding: 3px 18px; border-radius: 22px; background: var(--trim); color: #1a1206; font-size: calc(14px * var(--ui, 1)); }
 .tbl .ico { min-width: 44px; height: 32px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--trim) 50%, transparent); background: rgba(0, 0, 0, .25); color: var(--trim); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 10px; }
 .gmenu { position: absolute; z-index: 5; left: calc(var(--sal) + 6px); top: calc(max(var(--sat), 6px) + 2px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .28); display: grid; place-items: center; cursor: pointer; }
 .gmenu svg { width: 22px; height: 22px; fill: none; stroke: var(--trim); stroke-width: 2; stroke-linecap: round; }
@@ -238,12 +292,27 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .banner.no b { color: #e6dbc3; }
 .endov { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(0, 0, 0, .35); }
 .endbox { background: rgba(14, 12, 9, .95); border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); border-radius: 22px; padding: 22px 24px; text-align: center; width: min(380px, calc(100% - 40px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+/* герб в конце партии: победа — сияет, искры; дурак — притушен */
+.eo-crest { position: relative; width: 104px; margin: 0 auto 12px; }
+.endov.win .hc-disc { box-shadow: 0 0 0 1.5px rgba(255, 230, 165, .7), 0 0 34px 8px rgba(255, 205, 110, .42); }
+.endov.win.live .hc-shine { display: block; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, .7) 50%, transparent 62%) no-repeat; background-size: 260% 100%; animation: hcShine 2s ease-out .25s 1 both; }
+.endov.lose .hcrest { filter: saturate(.4) brightness(.62); }
+.endov.lose .endbox { border-color: rgba(255, 255, 255, .16); }
+.endov.lose .endbox h2 { color: #d8ccb2; }
+.endov.live { animation: eoIn .3s ease-out; }
+.endov.live .endbox { animation: eoBox .3s cubic-bezier(.2, .8, .3, 1); }
+@keyframes eoIn { from { opacity: 0; } }
+@keyframes eoBox { from { transform: translateY(16px) scale(.96); } }
+.eo-sp { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.eo-sp i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: radial-gradient(circle, #fffbe8 0 25%, #ffd577 55%, rgba(255, 200, 90, 0) 100%); opacity: 0; animation: eoSpark 1.4s cubic-bezier(.12, .7, .3, 1) var(--d) both; }
+@keyframes eoSpark { 0% { transform: none; opacity: 0; } 12% { opacity: 1; } 60% { opacity: .9; } 100% { transform: translate(var(--x), calc(var(--y) + 36px)) scale(.5); opacity: 0; } }
 .endbox h2 { margin: 0 0 6px; font-size: 30px; color: var(--trim); }
 .endbox p { margin: 0 0 16px; color: #d8ccb2; }
 .endbox .acts { display: flex; flex-direction: column; gap: 10px; }
 .endbox .btn { background: var(--trim); color: #1a1206; }
 .endbox .btn.sec { background: transparent; color: #f1e7d0; border-color: rgba(255, 255, 255, .25); }
 .endbox .hint { color: #bfb29a; }
+@media (orientation: landscape) and (max-height: 500px) { .eo-crest { width: 76px; margin-bottom: 6px; } .endbox { padding: 14px 20px; } .endbox p { margin-bottom: 10px; } .endbox .acts { flex-direction: row-reverse; } .endbox .acts .btn { flex: 1; } }
 .wait-note { position: absolute; z-index: 25; left: 50%; top: calc(max(var(--sat), 6px) + 56px); transform: translateX(-50%); background: rgba(150, 40, 40, .9); color: #fff; font-size: 14px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .tbl .tag.say { animation: none; } }
 
@@ -718,6 +787,20 @@ function checkEnd(G) {
   if (G.att != null) G.def = nextIn(G, G.att);
 }
 
+// ---------- кого сейчас ждут ----------
+// Для подсветки места за столом. Считается по виду игрока и только по открытому: сколько у кого карт, что на столе, чьи
+// роли. Карты в руке сюда не заглядывают — чем ходить и что можно побить, подсветка не подсказывает.
+function awaited(v) {
+  if (v.phase !== 'play') return [];
+  if (!v.table.length) {
+    const owe = Object.keys(v.owe || {}).map(Number);
+    if (owe.length) return owe;                                  // добирают карты
+    const lead = v.started ? v.att : v.first;
+    return lead != null ? [lead] : v.players.map((_, i) => i);   // козырей ни у кого нет — начать может любой
+  }
+  return [v.table.some((p) => !p.d) ? v.def : v.att];            // отбивается; всё покрыто — слово за тем, кто ходил
+}
+
 // ---------- что видит игрок ----------
 function viewFor(G, me) {
   const pub = (e) => {
@@ -1031,6 +1114,13 @@ function toast(text, ms) {
   toastTm = setTimeout(() => { el.hidden = true; }, ms || 2400);
 }
 
+// ---------- появление экранов и окон: 0,2 с; касания не ждут, при «Уменьшении движения» — сразу ----------
+const calmMQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const calm = () => calmMQ.matches;
+function appear(el, from) {
+  if (el && el.animate && !calm()) el.animate([Object.assign({ opacity: 0 }, from), { opacity: 1, translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+}
+
 // ---------- окно снизу (sheet) ----------
 let sheetClose = null;
 function openSheet(html, opts) {
@@ -1040,6 +1130,8 @@ function openSheet(html, opts) {
   sh.innerHTML = html;
   sh.hidden = false; veil.hidden = false;
   sh.scrollTop = 0;
+  appear(veil, {});
+  appear(sh, { translate: opts.cls === 'zoomsh' ? '0 0' : '0 48px' });
   const close = () => {
     if (sheetClose !== close) return;
     sheetClose = null;
@@ -1053,6 +1145,8 @@ function openSheet(html, opts) {
 }
 function closeSheet() { if (sheetClose) sheetClose(); }
 const sheetOpen = () => !!sheetClose;
+// Esc на компьютере — то же, что касание мимо окна
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen() && !$('.magic')) { e.preventDefault(); closeSheet(); } });
 
 function confirmSheet(title, text, yes, onYes) {
   const s = openSheet(`<h2>${esc(title)}</h2><p>${text}</p><div class="acts"><button class="btn sec" data-close>Отмена</button><button class="btn" id="cfYes">${esc(yes)}</button></div>`);
@@ -1067,11 +1161,28 @@ function show(screen, html) {
   App.screen = screen;
   document.body.classList.toggle('ingame', screen === 'game');
   document.body.dataset.felt = SET.felt;
-  const app = $('#app');
+  const app = $('#app'), was = app.dataset.scr || '';
   app.innerHTML = html;
+  app._html = null;
+  app.dataset.scr = screen;
+  // тот же экран рисуется заново (или самый первый) — без проявления
+  if (was && was !== screen) appear(app.firstElementChild, { translate: screen === 'game' ? '0 0' : '0 10px' });
   window.scrollTo(0, 0);
   return app;
 }
+// экран, который обновляется сам (лобби): ничего не поменялось — не трогаем (нажатие не теряется) и отдаём null;
+// поменялось — рисуем заново на том же месте прокрутки. owner — чей это экран (пульт)
+function reshow(screen, html, owner) {
+  const app = $('#app'), same = App.screen === screen && app._html && app._owner === owner;
+  if (same && app._html === html) return null;
+  const y = same ? window.scrollY : 0;
+  show(screen, html);
+  app._html = html; app._owner = owner;
+  if (y) window.scrollTo(0, y);
+  return app;
+}
+// подписи поверх стола: переписываем, только если текст другой, — кнопка под пальцем остаётся той же
+function putHTML(el, h) { if (el._h === h) return false; el._h = h; el.innerHTML = h; return true; }
 function onBack(el, fn) { $$('[data-back]', el).forEach((b) => b.addEventListener('click', fn)); }
 
 // переключатель из нескольких кнопок
@@ -1456,7 +1567,7 @@ function magicStart(min) {
 /* ===== js/45-sound.js ===== */
 // ===================== ЗВУК =====================
 // Все звуки синтезируются в самой игре (Web Audio): файлов нет, сайт не тяжелеет.
-// Звуки карт: шлепок по столу, шорох из колоды, бито, «поймали». Включаются первым касанием (так требуют браузеры). На iPhone звук подчиняется переключателю «Без звука»
+// Звуки карт: шлепок по столу, шорох из колоды, бито. Включаются первым касанием (так требуют браузеры). На iPhone звук подчиняется переключателю «Без звука»
 // (тип сессии «ambient»: не прерывает музыку и подкасты). Выключить — «Настройки → Звук».
 
 const SND = { ctx: null, out: null, noise: null, last: {} };
@@ -1530,23 +1641,29 @@ function hiss(dur, o) {
 }
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // номер ноты MIDI → частота
 
+// карты не звучат одинаково: каждый раз чуть другая высота (±8 %) и громкость (±15 %)
+const some = (k) => 1 - k + Math.random() * 2 * k;
+
 const SFX = {
   // карта легла на стол
-  card() { hiss(0.05, { f: 2400, q: 1.4, vol: 0.22 }); tone(170, 0.07, { f2: 90, vol: 0.18 }); },
+  card() { const f = some(0.08), v = some(0.15); hiss(0.05, { f: 2400 * f, q: 1.4, vol: 0.22 * v }); tone(170 * f, 0.07, { f2: 90 * f, vol: 0.18 * v }); },
   // покрыли: чуть звонче
-  cover() { hiss(0.05, { f: 3000, q: 1.6, vol: 0.22 }); tone(220, 0.08, { f2: 110, vol: 0.16 }); },
+  cover() { const f = some(0.08), v = some(0.15); hiss(0.05, { f: 3000 * f, q: 1.6, vol: 0.22 * v }); tone(220 * f, 0.08, { f2: 110 * f, vol: 0.16 * v }); },
   // карта из колоды
-  draw() { hiss(0.09, { f: 1800, f2: 4200, q: 1.8, vol: 0.12 }); },
+  draw() { const f = some(0.08); hiss(0.09, { f: 1800 * f, f2: 4200 * f, q: 1.8, vol: 0.12 * some(0.15) }); },
   // перемешали
   shuffle() { for (let i = 0; i < 7; i++) hiss(0.05, { f: 2000 + (i % 3) * 600, q: 2, vol: 0.1, at: i * 0.045 }); },
-  // стол ушёл в бито
-  bito() { hiss(0.32, { f: 900, f2: 2600, q: 0.9, vol: 0.2 }); },
+  // стол ушёл в бито: шорох, а когда стопка долетела — мягкий глухой хлопок
+  bito() {
+    const f = some(0.08), v = some(0.15), at = DUR() / 1000 + 0.05;
+    hiss(0.32, { f: 900 * f, f2: 2600 * f, q: 0.9, vol: 0.2 * v });
+    hiss(0.09, { ft: 'lowpass', f: 620 * f, q: 0.6, vol: 0.3 * v, at }); tone(118 * f, 0.13, { f2: 62 * f, vol: 0.2 * v, at });
+  },
   // забрали стол
   take() { for (let i = 0; i < 3; i++) hiss(0.08, { f: 1500 - i * 200, q: 1.2, vol: 0.16, at: i * 0.06 }); tone(150, 0.15, { f2: 80, vol: 0.12, at: 0.12 }); },
   // «Беру»
   say() { tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.1 }); tone(NOTE(64), 0.18, { type: 'triangle', vol: 0.1, at: 0.09 }); },
-  // поймали
-  // всё честно — ошибся тот, кто ловил
+  // карту взяли в руку, забрали со стола
   pick() { tone(660, 0.05, { type: 'triangle', vol: 0.07 }); },
   no() { tone(220, 0.16, { type: 'square', vol: 0.04 }); },
   win() { [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), i === 3 ? 0.8 : 0.2, { type: 'triangle', vol: 0.13, at: i * 0.11 })); },
@@ -1609,21 +1726,42 @@ function setHandOrder(v, list) {
 }
 
 // ---------- раскладка ----------
+// рука в два ряда — только когда в один ряд от карты видно меньше HAND_MIN px (обычно телефон стоя, от 10 карт).
+// Порядок тот же: сначала верхний ряд слева направо, потом нижний; карты чуть мельче, верхний ряд выглядывает на HAND_PEEK высоты
+const HAND_MIN = 28, HAND_SMALL = 0.88, HAND_PEEK = 0.44;
+const handStep = (n, hw, w) => (n > 1 ? Math.min(hw * 0.74, (w - hw * 1.12 - 8) / (n - 1)) : 0);
+// веер руки: поворот и опускание i-й карты из n; наклон — до 8°, край опускается не больше FAN_Y ширины карты
+const FAN_Y = 0.06;
+function fan(n, hw, i) {
+  const t = i - (n - 1) / 2, tm = Math.max(0.5, (n - 1) / 2), arc = Math.min(2.4, 16 / Math.max(1, n));
+  return { r: t * arc, y: 2 + t * t * Math.min(arc * 0.35, hw * FAN_Y / (tm * tm)) };
+}
+// на сколько угол крайней карты ниже середины веера — столько места держим под рукой
+const fanLow = (hw) => 3 + hw * FAN_Y + hw / 2 * Math.sin(8 * Math.PI / 180);
+
 function geom(v) {
   const W = window.innerWidth, H = window.innerHeight, ins = insets();
   const x0 = ins.l + 8, x1 = W - ins.r - 8, y0 = Math.max(ins.t, 6) + 2, y1 = H - Math.max(ins.b, 6) - 2;
   const w = x1 - x0, h = y1 - y0;
   const land = W > H * 1.05;
-  const G = { W, H, x0, x1, y0, y1, land };
+  // подписи растут вместе с экраном: телефон — 1, iPad — около 1,3, компьютер — 1,4
+  const ui = clamp(1 + (Math.min(W, H) - 600) / 750, 1, 1.4);
+  const G = { W, H, x0, x1, y0, y1, land, ui, nameH: 22 * ui };
   // верх: соперники
-  const topH = land ? clamp(h * 0.19, 60, 128) : clamp(h * 0.14, 84, 156);
+  const topH = land ? clamp(h * 0.19, 60, 128 + 60 * (ui - 1)) : clamp(h * 0.14, 84, 156 + 40 * (ui - 1));
   // низ: моя рука и строка с именем
-  const barH = land ? 30 : 38;
+  // кнопки «Беру» и «Забирай» — 44 px; на низком экране строка ниже кнопки: та выступает вверх, под бито
+  const barH = land && h < 480 ? 30 : Math.max(46, 34 * ui);
   let hw = Math.min(land ? h * 0.3 / AR : h * 0.205 / AR, w / (land ? 7.5 : 3.6), 150);
-  const handH = hw * AR;
+  const n1 = v.hand.length, two = n1 > 1 && handStep(n1, hw, w) < HAND_MIN;
+  if (two) hw *= HAND_SMALL;
+  // ряды руки: сколько карт в каждом
+  G.rows = two ? [Math.ceil(n1 / 2), Math.floor(n1 / 2)] : [n1];
+  G.peek = two ? hw * AR * HAND_PEEK : 0;
+  const handH = hw * AR + G.peek;
   G.top = { x: x0, y: y0, w, h: topH };
-  G.bar = { x: x0, y: y1 - handH - barH, w, h: barH };
-  G.handY = y1 - handH;
+  G.handY = Math.min(y1, H - fanLow(hw)) - handH;
+  G.bar = { x: x0, y: G.handY - barH, w, h: barH };
   G.hw = hw;
   const mid = { x: x0, y: y0 + topH + 4, w, h: G.bar.y - (y0 + topH + 4) - 4 };
   G.mid = mid;
@@ -1669,7 +1807,7 @@ function geom(v) {
   };
   // соперники: места по верху слева направо
   const opp = others(v), sx0 = x0 + 50, sw = (x1 - sx0) / Math.max(1, opp.length);
-  const ow = clamp((topH - 30) / AR, 20, 64);
+  const ow = clamp((topH - G.nameH - 8) / AR, 20, 64 * ui);
   G.seats = {};
   opp.forEach((p, i) => { G.seats[p] = { x: sx0 + i * sw, y: y0, w: sw, h: topH, ow, cx: sx0 + i * sw + sw / 2 }; });
   return G;
@@ -1705,20 +1843,17 @@ function sceneOf(v, G) {
     const fw = st.ow + step * (show - 1);
     for (let i = 0; i < show; i++) {
       const t = show > 1 ? i / (show - 1) - 0.5 : 0;
-      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + 22 + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
+      put(`o${p}-${i}`, st.cx - fw / 2 + i * step, st.y + G.nameH + Math.abs(t) * 4, st.ow, t * 16, null, 2 + i, 'opp');
     }
   }
   // моя рука
   const hand = handOrder(v);
-  const hw = G.hw, n = hand.length;
-  const avail = G.x1 - G.x0 - hw * 0.12 - 8;
-  const step = n > 1 ? Math.min(hw * 0.74, (avail - hw) / (n - 1)) : 0;
-  const tw = hw + step * (n - 1);
-  const arc = Math.min(2.4, 22 / Math.max(1, n));
-  hand.forEach((c, i) => {
-    const t = i - (n - 1) / 2;
+  const hw = G.hw;
+  hand.forEach((c, k) => {
+    const row = k < G.rows[0] ? 0 : 1, n = G.rows[row], i = row ? k - G.rows[0] : k;
+    const step = handStep(n, hw, G.x1 - G.x0), tw = hw + step * (n - 1), f = fan(n, hw, i);
     const lift = c === R.sel ? hw * AR * 0.2 : 0;
-    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + Math.abs(t) * Math.abs(t) * arc * 0.35 + 2 - lift, hw, t * arc, c, 40 + i, 'mine');
+    put(c, (G.x0 + G.x1) / 2 - tw / 2 + i * step, G.handY + row * G.peek + f.y - lift, hw, f.r, c, 40 + k, 'mine');
   });
   return S;
 }
@@ -1746,29 +1881,66 @@ function applySpec(el, s) {
     el.setAttribute('aria-label', cardName(s.face));
   } else el.removeAttribute('aria-label');
 }
-const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DUR = () => (reduceMotion() ? 120 : 330);
-
-// перелёт: элемент уже стоит в конце пути, анимируем из начала
-function flyFrom(el, a, b, flip, delay) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
-  const dx = ac.x - bc.x, dy = ac.y - bc.y, sc = a.w / b.w;
-  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sc - 1) < 0.01 && Math.abs(a.r - b.r) < 0.5 && !flip) return;
-  const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
-  el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${a.r}deg)` }, { transform: `rotate(${b.r}deg)` }], opt);
-  // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
-  if (Math.hypot(dx, dy) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
+const DUR = () => (calm() ? 120 : 330);
+// стопка летит волной: каждая следующая карта на WAVE мс позже, но не больше WAVE_MAX — весь перелёт короче 0,6 с
+const WAVE = 22, WAVE_MAX = 180;
+const waveAt = (i) => (calm() ? 0 : Math.min(i * WAVE, WAVE_MAX));
+// анимация с паузой в начале (wait) и, если надо, с тихим хвостом: вся волна заканчивается разом, через R.flyAll мс.
+// Пауза и хвост — отрезки самой анимации, а не delay: каждый отдельный старт и финиш заставляет браузер
+// пересчитывать стили, а так весь полёт считает видеоускоритель
+function play(el, frames, wait, dur, fill) {
+  const all = Math.max(R.flyAll || 0, wait + dur), n = frames.length;
+  const fr = frames.map((k, i) => ({ ...k, offset: (wait + (k.offset == null ? i / (n - 1) : k.offset) * dur) / all }));
+  if (wait) fr.unshift({ ...frames[0], easing: 'linear', offset: 0 });
+  if (all > wait + dur) fr.push({ ...frames[n - 1], offset: 1 });
+  return el.animate(fr, { duration: all, fill: fill || 'none' });
 }
-// улетает и исчезает
-function flyAway(el, a, b, flip) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.w * AR / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.w * AR / 2 };
-  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
+// дальний перелёт: карту чуть приподнимают и мягко кладут — кадр масштаба внутри той же анимации
+const LIFT = { scale: '1.07', offset: 0.35, easing: 'ease-in-out' };
+const flight = (from, to, ease, far) => (far && !calm()
+  ? [{ transform: from, scale: '1', easing: ease }, LIFT, { transform: to, scale: '1' }]
+  : [{ transform: from, easing: ease }, { transform: to }]);
+// переворот r0 → r1 — на стороне карты, с объёмом
+function turnIn(el, r0, r1, wait, dur, fill) {
+  const at = (r) => `${calm() ? '' : 'perspective(900px) '}rotateY(${r}deg)`;
+  play(el.firstChild, [{ transform: at(r0), easing: 'cubic-bezier(.35,.3,.35,1)' }, { transform: at(r1) }], wait, dur, fill);
+}
+
+// положение p карты, которая по раскладке стоит в base
+function tfm(base, p) {
+  const dx = p.x + p.w / 2 - base.x - base.w / 2, dy = p.y + p.w * AR / 2 - base.y - base.w * AR / 2;
+  return `translate(${dx}px,${dy}px) scale(${p.w / base.w}) rotate(${p.r}deg)`;
+}
+// где карта видна прямо сейчас, если она в полёте (иначе null): новый полёт начинается отсюда, без прыжка
+function nowAt(o) {
+  const an = o.el._an, s = o.spec;
+  if (!an || (an.playState !== 'running' && an.playState !== 'paused')) return null;
+  const cs = getComputedStyle(o.el), m = new DOMMatrixReadOnly(cs.transform), up = parseFloat(cs.scale) || 1;   // up — карта приподнята
+  const w = s.w * Math.hypot(m.a, m.b) * up;
+  return { x: s.x + s.w / 2 + m.e * up - w / 2, y: s.y + s.w * AR / 2 + m.f * up - w * AR / 2, w, r: Math.atan2(m.b, m.a) * 180 / Math.PI, face: s.face };
+}
+const stopFly = (el) => { if (el._an) { el._an.cancel(); el._an = null; } };
+const sameSpot = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.r - b.r) < 0.5;
+
+// перелёт: элемент уже стоит в конце пути (b), анимируем из начала (a)
+function flyFrom(el, a, b, flip, delay) {
+  stopFly(el);
+  if (sameSpot(a, b) && !flip) return;
+  const wait = delay || 0, dur = DUR() + (flip ? 60 : 0);
+  const far = Math.hypot(a.x - b.x, a.y - b.y);
+  el._an = play(el, flight(tfm(b, a), tfm(b, b), 'cubic-bezier(.2,.75,.25,1)', far > 120), wait, dur);
+  // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
+  if (far > 40) el._flyUntil = performance.now() + wait + dur;
+  if (flip) turnIn(el, 180, 0, wait, dur);
+}
+// улетает из a в b и исчезает; base — где элемент стоит по раскладке
+function flyAway(el, base, a, b, flip, delay) {
+  stopFly(el);
+  const wait = delay || 0, dur = DUR();
   el.style.zIndex = 90;
-  const an = el.animate([{ transform: `rotate(${a.r}deg)`, opacity: 1 }, { transform: `translate(${bc.x - ac.x}px,${bc.y - ac.y}px) scale(${b.w / a.w}) rotate(${b.r}deg)`, opacity: b.fade ? 0 : 1 }], opt);
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
-  an.onfinish = () => el.remove();
-  an.oncancel = () => el.remove();
+  const an = play(el, flight(tfm(base, a), tfm(base, b), 'cubic-bezier(.3,.6,.3,1)', true), wait, dur, 'forwards');
+  if (flip) turnIn(el, 0, 180, wait, dur, 'forwards');
+  return an.finished.catch(() => 0);
 }
 
 // откуда/куда — по событиям партии
@@ -1779,7 +1951,7 @@ function zoneSpec(G, v, zone, p) {
   if (zone === 'h') {
     if (p === v.me) return { x: (G.x0 + G.x1) / 2 - G.hw / 2, y: G.handY, w: G.hw, r: 0 };
     const st = G.seats[p];
-    if (st) return { x: st.cx - st.ow / 2, y: st.y + 22, w: st.ow, r: 0, face: null };
+    if (st) return { x: st.cx - st.ow / 2, y: st.y + G.nameH, w: st.ow, r: 0, face: null };
   }
   return null;
 }
@@ -1788,23 +1960,31 @@ function reconcile(v, G, evs, anim) {
   const layer = $('#cards');
   if (!layer) return;
   const S = sceneOf(v, G);
-  const src = {}, dst = {}, hidTo = {};
+  const src = {}, dst = {}, hidTo = {}, landTo = {};
   for (const e of evs) {
     if (!e.cs) continue;
     for (const c of e.cs) {
-      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; }
+      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; if (e.from === 'table') landTo[e.to === 'disc' ? 'ds' : 'o' + e.p + '-'] = 1; }
       else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
     }
   }
   const lastDrawP = (() => { for (let i = evs.length - 1; i >= 0; i--) if (evs[i].k === 'draw' && evs[i].from === 'deck') return evs[i].p; return null; })();
-  let delay = 0;
+  // сначала прочитать, где летящие карты сейчас, потом двигать: иначе браузер пересчитывает страницу на каждой карте
+  const cur = new Map();
+  if (anim) for (const [k, o] of R.els) { const p = nowAt(o); if (p) cur.set(k, p); }
+  let delay = 0, wave = 0;
+  R.flyAll = DUR() + waveAt(Math.max(0, Object.values(src).filter((x) => x.z === 'table').length - 1));
+  const offTable = (k) => src[k] && src[k].z === 'table';   // стопка со стола — волной
   for (const [k, s] of S) {
     const o = R.els.get(k);
     if (o) {
-      const prev = o.el._drop || o.spec;
+      // летит туда же — пусть долетает
+      if (cur.has(k) && !o.el._drop && sameSpot(o.spec, s) && o.spec.face === s.face) { applySpec(o.el, s); o.spec = s; continue; }
+      const prev = o.el._drop || cur.get(k) || o.spec;
+      if (!anim) stopFly(o.el);
       if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
       applySpec(o.el, s);
-      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
+      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face, offTable(k) ? waveAt(wave++) : 0);
       o.spec = s;
     } else {
       const el = mkCard(k);
@@ -1816,10 +1996,12 @@ function reconcile(v, G, evs, anim) {
       if (src[k]) from = zoneSpec(G, v, src[k].z, src[k].p);
       else if (/^o\d/.test(k)) { const p = +k.slice(1, k.indexOf('-')); if (hidTo[p]) from = zoneSpec(G, v, hidTo[p], null); }
       else if (k === 'tg') from = null;
-      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = Math.min(delay + 70, 420); }
-      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = calm() ? 0 : Math.min(delay + 45, WAVE_MAX); }
+      // рубашка, под которую сейчас прилетят карты со стола, проявляется, когда они долетают
+      else play(el, [{ opacity: 0 }, { opacity: 1 }], !calm() && landTo[/^ds/.test(k) ? 'ds' : k.slice(0, k.indexOf('-') + 1)] ? DUR() * 0.7 : 0, 140);
     }
   }
+  const gone = [], landed = [];
   for (const [k, o] of R.els) {
     if (S.has(k)) continue;
     R.els.delete(k);
@@ -1828,9 +2010,14 @@ function reconcile(v, G, evs, anim) {
     if (dst[k]) to = zoneSpec(G, v, dst[k].z, dst[k].p);
     else if (k === v.trump && lastDrawP != null) to = zoneSpec(G, v, 'h', lastDrawP);
     if (to && to.face === undefined) to.face = o.spec.face;
-    if (to) flyAway(o.el, o.el._drop || o.spec, to, !!o.spec.face && !to.face);
+    const from = o.el._drop || cur.get(k) || o.spec;
+    if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
+    if (to) { gone.push(o.el); landed.push(flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face, offTable(k) ? waveAt(wave++) : 0)); }
     else o.el.remove();
   }
+  // улетевшие карты убираем все разом, когда долетит последняя: по одной — это лишняя работа в каждом кадре
+  if (gone.length) Promise.all(landed).then(() => gone.forEach((el) => el.remove()));
+  R.flyAll = 0;
 }
 
 // ---------- подписи: имена, роли, колода ----------
@@ -1847,14 +2034,16 @@ function seatTag(v, p) {
   return tags.join('');
 }
 function labels(v, G) {
-  const el = $('#lbl');
-  if (!el) return;
+  const seats = $('#lblS'), bar = $('#meBar');
+  if (!seats) return;
+  const turn = awaited(v);
+  glow(v, G, turn);
   let h = '';
   for (const p of others(v)) {
     const st = G.seats[p], P = v.players[p];
-    h += `<button type="button" class="seat" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
+    h += `<button type="button" class="seat${turn.includes(p) ? ' turn' : ''}" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
       + `<span class="nm"><b>${esc(P.name)}</b></span>`
-      + `<span class="row" style="top:${22 + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
+      + `<span class="row" style="top:${G.nameH + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
       + '</button>';
   }
   if (v.deck > 0) h += `<span class="dcnt" style="left:${G.deck.x}px;top:${G.deck.y + G.dw * AR + 2}px;width:${G.dw}px">${v.deck}</span>`;
@@ -1865,14 +2054,25 @@ function labels(v, G) {
   // подкидываю, а отбивающийся сказал «Беру»: «Забирай» — больше не подкидываю
   const canDone = v.phase === 'play' && v.def != null && v.def !== v.me && v.players[v.def].say === 'take'
     && (v.atk || []).includes(v.me) && me.n > 0 && me.say !== 'done';
-  h += `<div class="mebar" style="left:${G.bar.x}px;top:${G.bar.y}px;width:${G.bar.w}px;height:${G.bar.h}px">`
-    + `<span class="nm"><b>${esc(me.name)}</b>${seatTag(v, v.me)}</span>`
-    + `<span class="mb">${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}</span></div>`;
-  el.innerHTML = h;
-  const tk = $('#gTake');
-  if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
-  const dn = $('#gDone');
-  if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
+  $('#tbl').style.setProperty('--ui', G.ui.toFixed(3));
+  putHTML(seats, h);
+  Object.assign(bar.style, { left: G.bar.x + 'px', top: G.bar.y + 'px', width: G.bar.w + 'px', height: G.bar.h + 'px' });
+  bar.classList.toggle('turn', turn.includes(v.me));
+  putHTML($('#meNm'), `<b>${esc(me.name)}</b>${seatTag(v, v.me)}`);
+  if (putHTML($('#meBtn'), `${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}`)) {
+    const tk = $('#gTake'), dn = $('#gDone');
+    if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
+    if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
+  }
+}
+
+// чей ход: мягкое сияние на сукне под местом игрока или под моей строкой. Пятна стоят на местах, меняется только прозрачность:
+// не мигает, а переходит от одного к другому
+function glow(v, G, turn) {
+  const el = $('#glow'), box = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  putHTML(el, others(v).map((p) => { const st = G.seats[p], w = Math.min(st.w * 1.3, st.ow * 5), e = st.h * 0.3; return `<i data-p="${p}" style="${box(st.cx - w / 2, st.y - e, w, st.h + 2 * e)}"></i>`; }).join('')
+    + `<i class="me" data-p="${v.me}" style="${box(0, G.bar.y - 18, G.W, G.bar.h + 36)}"></i>`);
+  for (const i of el.children) i.classList.toggle('on', turn.includes(+i.dataset.p));
 }
 
 // зоны для перетаскивания — подсветка
@@ -1888,7 +2088,7 @@ function zones(G) {
 // ---------- экран партии ----------
 function gameShell() {
   show('game', `<div class="tbl" id="tbl">
-    <div id="zones"></div><div id="cards"></div><div id="lbl"></div>
+    <div id="glow" aria-hidden="true"></div><div id="zones"></div><div id="cards"></div><div id="lbl"><div id="lblS"></div><div class="mebar" id="meBar"><span class="nm" id="meNm"></span><span class="mb" id="meBtn"></span></div></div>
     <button type="button" class="gmenu" id="gMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="pop" id="pop" hidden></div><div class="banner" id="banner" hidden></div><div class="endov" id="endov" hidden></div>
   </div>`);
@@ -1961,9 +2161,23 @@ function noticeFirst(v) {
   banner(v.first === v.me ? 'Вы ходите первым' : `Первым ходит ${v.players[v.first].name}`, v.first === v.me ? 'У вас младший козырь' : 'У этого игрока младший козырь', '');
 }
 
+// золотые искры вокруг герба: только transform и opacity, один раз
+function sparks(n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i + Math.random()) / n * 2 * Math.PI, d = 90 + Math.random() * 130;
+    h += `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 0.8 - 20)}px;--s:${(3 + Math.random() * 5).toFixed(1)}px;--d:${(0.1 + Math.random() * 0.6).toFixed(2)}s"></i>`;
+  }
+  return `<div class="eo-sp" aria-hidden="true">${h}</div>`;
+}
+// конец партии: победа — герб сияет, искры; дурак — герб притушен, спокойно; ничья — без искр.
+// Кнопки работают сразу, анимация — только если партия закончилась на глазах
 function showOver(v, fresh) {
   const el = $('#endov');
   const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.evn;
+  if (R.overShown === key && !el.hidden) return;   // уже показано: кнопку под пальцем не перерисовываем
+  const kind = v.fool == null ? 'draw' : v.fool === v.me ? 'lose' : 'win';
+  const live = fresh && R.overShown !== key && !calm();
   let title, sub;
   if (v.fool == null) { title = 'Ничья'; sub = 'Последние карты вышли одновременно'; }
   else if (v.fool === v.me) { title = 'Вы остались дураком'; sub = 'В следующий раз повезёт'; }
@@ -1971,7 +2185,8 @@ function showOver(v, fresh) {
   if (fresh && R.overShown !== key) { sfx(v.fool === v.me ? 'lose' : 'win'); }
   R.overShown = key;
   const c = App.ctrl;
-  el.innerHTML = `<div class="endbox"><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
+  el.className = `endov ${kind}${live ? ' live' : ''}`;
+  el.innerHTML = `<div class="endbox"><div class="eo-crest">${crestHTML()}${live && kind === 'win' ? sparks(28) : ''}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
     + (c && c.again ? '<button class="btn" id="eoAgain">Ещё партия</button>' : '<p class="hint">Новую партию начинает хозяин</p>')
     + '<button class="btn sec" id="eoMenu">В меню</button></div></div>';
   el.hidden = false;
@@ -2103,8 +2318,10 @@ function targetAt(x, y) {
     if (zf && y < R.g.bar.y + 6 && y > mid.y - 10) return { t: 'play', el: zf };
     // внизу, у руки — переставить карту: встаёт на ближайшее место
     if (y >= R.g.bar.y + 6 && d.slots && d.slots.length > 1 && d.slots.every(Boolean)) {
+      // рука в два ряда: палец выше нижнего ряда — ставим в верхний
+      const up = R.g.rows[0], low = R.g.rows.length > 1 && y > R.g.handY + R.g.peek;
       let best = 0, bd = Infinity;
-      d.slots.forEach((sl, i) => { const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
+      d.slots.forEach((sl, i) => { if (R.g.rows.length > 1 && (i >= up) !== low) return; const dd = Math.abs(sl.x + sl.w / 2 - x); if (dd < bd) { bd = dd; best = i; } });
       return { t: 'order', i: best, el: null };
     }
     return null;
@@ -2144,7 +2361,7 @@ function previewOrder(d, i) {
     if (c === d.k || !o || !d.slots[j]) return;
     const ns = Object.assign({}, d.slots[j], { face: c });
     if (ns.x === o.spec.x && ns.y === o.spec.y) return;
-    const prev = o.spec;
+    const prev = nowAt(o) || o.spec;
     applySpec(o.el, ns);
     flyFrom(o.el, prev, ns, false);
     o.spec = ns;
@@ -2349,6 +2566,7 @@ function resumeSolo() {
 App.update = () => {
   const c = App.ctrl;
   if (!c) return;
+  if (App.screen === 'rules') return;   // правила, открытые из партии: стол дорисуем, когда их закроют
   const v = c.view();
   if (!v) { if (c.waitScreen) c.waitScreen(); return; }
   if (!DECK.ready) { if (c.waitScreen) c.waitScreen(); return; }
@@ -2442,7 +2660,6 @@ function viewCards(list, i) {
   function onKey(e) {
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
-    else if (e.key === 'Escape') s.close();
     else if (e.key === '+' || e.key === '=') zoomAt(Z.s * VW_STEP, 0, 0, true);
     else if (e.key === '-') zoomAt(Z.s / VW_STEP, 0, 0, true);
     else if (e.key === '0') reset(true);
@@ -2586,17 +2803,17 @@ function showMenu() {
   const solo = store.get('solo', null), net = store.get('net', null);
   const canSolo = gameOk(solo) && solo.phase !== 'over';
   const el = show('menu', `<div class="page menu"><div class="wrap">
-    <div class="crest">${crestHTML()}</div>
+    <div class="mhead"><div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
-    <p class="lead center">Дурак подкидной, с переводом</p>
-    <div class="mbtns">
+    <p class="lead center">Дурак подкидной, с переводом</p></div>
+    <div class="mbody"><div class="mbtns">
       ${canSolo ? '<button class="btn" id="mCont">Продолжить партию</button>' : ''}
       ${net ? `<button class="btn ${canSolo ? 'sec' : ''}" id="mNet">Вернуться в сетевую игру</button>` : ''}
       <button class="btn ${canSolo || net ? 'sec' : ''}" id="mSolo">Играть с ботами</button>
       <button class="btn sec" id="mWifi">По Wi‑Fi</button>
       <button class="btn sec" id="mInet">По интернету</button>
     </div>
-    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div>
+    <div class="links"><button class="lnk" id="mDeck">Колода</button><button class="lnk" id="mRules">Правила</button><button class="lnk" id="mSet">Настройки</button></div></div>
   </div></div>`);
   if ($('#mCont')) $('#mCont').onclick = () => { if (!resumeSolo()) showMenu(); };
   if ($('#mNet')) $('#mNet').onclick = () => netResume();
@@ -2695,12 +2912,12 @@ function showSettings(back) {
 // меню во время партии
 function gameMenu() {
   const c = App.ctrl;
-  const s = openSheet(`<h2>Меню</h2>${settingsHTML()}
-    <div class="mbtns">
+  const s = openSheet(`<h2>Меню</h2><div class="gm"><div>${settingsHTML()}</div>
+    <div class="gm-b"><div class="mbtns">
       ${c && c.playersSheet ? '<button class="btn sec" id="gmPl">Игроки</button>' : ''}
       <button class="btn sec" id="gmRules">Правила</button>
       <button class="btn sec" id="gmExit">${c && c.kind === 'solo' ? 'В меню (партия сохранится)' : 'Выйти из игры'}</button>
-    </div><div class="acts"><button class="btn" data-close>Вернуться к игре</button></div>`, { onClose: () => { if (R.v) renderGame(R.v, true); } });
+    </div><div class="acts"><button class="btn" data-close>Вернуться к игре</button></div></div></div>`, { cls: 'gmsh', onClose: () => { if (R.v) renderGame(R.v, true); } });
   bindSettings();
   if ($('#gmPl')) $('#gmPl').onclick = () => { s.close(); c.playersSheet(); };
   $('#gmRules').onclick = () => {
@@ -3426,7 +3643,7 @@ function showLobbyHost() {
   const wifi = c.mode === 'wifi';
   const free = MAX_GUESTS - c.members.length;
   if (c.nb > free) c.nb = free;
-  const el = show('lobby', `<div class="page"><div class="wrap">
+  const el = reshow('lobby', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>${wifi ? 'По Wi‑Fi' : 'Комната'}</h1>${netStatusHTML(c)}</div>
     ${wifi ? '' : `<div class="panel"><p class="hint center">Код комнаты — назовите его остальным</p><div class="code">${esc(c.code)}</div></div>`}
     <div class="panel"><h2>За столом</h2><div class="plist">
@@ -3441,6 +3658,7 @@ function showLobbyHost() {
     </div>
     <div class="mbtns"><button class="btn" id="lbGo">Начать партию</button><button class="btn ghost" id="lbClose">Закрыть игру</button></div>
   </div></div>`);
+  if (!el) return;
   onBack(el, () => { c.leave(); showMenu(); });
   bindSeg('lbNb', (v) => { c.nb = +v; c.save(); c.lobbyOut(); showLobbyHost(); });
   bindSeg('lbLvl', (v) => { c.lvl = +v; c.save(); c.lobbyOut(); });
@@ -3456,13 +3674,14 @@ function showLobbyGuest() {
   if (c.v && DECK.ready) { App.update(); return; }
   const l = c.lobby;
   const deckNote = DECK.ready ? '' : `<p class="hint">${c.mode === 'wifi' ? 'Жду колоду от хозяина…' : 'Колода не открыта на этом устройстве.'}</p>`;
-  const el = show('lobby', `<div class="page"><div class="wrap">
+  const el = reshow('lobby', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>${c.mode === 'wifi' ? 'По Wi‑Fi' : 'Комната ' + esc(c.code)}</h1>${netStatusHTML(c)}</div>
     <div class="panel">${l ? `<h2>За столом</h2><div class="plist"><div class="pli"><i class="dot"></i><b>${esc(l.host)}</b><span class="tag">хозяин</span></div>${l.members.map((n) => `<div class="pli"><i class="dot"></i><b>${esc(n)}</b><span class="tag">${n === c.name ? 'вы' : ''}</span></div>`).join('')}</div>`
     + `<p class="hint">Колода ${l.size} ${plural(l.size, 'карта', 'карты', 'карт')}${l.nb ? `, ботов: ${l.nb}` : ''}. Ждём, когда хозяин начнёт.</p>`
     : `<p>Соединяюсь с хозяином…</p><p class="hint">${c.mode === 'wifi' ? 'Оба устройства должны быть в одной сети Wi‑Fi.' : 'Проверьте код комнаты: у хозяина комната должна быть открыта.'}</p>`}${deckNote}</div>
     <div class="mbtns"><button class="btn sec" id="lgLeave">Выйти</button></div>
   </div></div>`);
+  if (!el) return;
   onBack(el, () => { c.leave(); DECK.ready ? showMenu() : showLock(showMenu); });
   $('#lgLeave').onclick = () => { c.finish(); DECK.ready ? showMenu() : showLock(showMenu); };
 }
@@ -3576,7 +3795,8 @@ async function wifiHostAdd(c) {
 // гость: сканировать приглашение → показать ответ → связь (и ключ колоды, если её ещё нет)
 async function wifiGuestJoin(saved, fromLock) {
   const back = () => { if (cam) cam.stop(); if (App.ctrl && App.ctrl.kind === 'guest') App.ctrl.finish(); if (fromLock || !DECK.ready) showLock(showMenu); else showMenu(); };
-  const el = show('lobby', `<div class="page"><div class="wrap"><div class="topbar">${BACK}<h1>Присоединиться</h1></div>
+  // свой экран, не «lobby»: лобби обновляется по таймеру и стёрло бы QR-код, пока хозяин его сканирует
+  const el = show('wjoin', `<div class="page"><div class="wrap"><div class="topbar">${BACK}<h1>Присоединиться</h1></div>
     ${SET.name ? '' : '<div class="panel"><div class="field"><label for="wjName">Ваше имя</label><input type="text" id="wjName" maxlength="14" placeholder="Как вас назвать" autocomplete="off"></div></div>'}
     <div class="panel" id="wjBox"><p>Наведите камеру на QR-код хозяина (у него: «Добавить игрока по QR-коду»).</p><div id="wjCam"></div>
     <button class="btn sec" id="wjTxt">Вставить код текстом</button></div>${WIFI_HELP}</div></div>`);
@@ -3637,7 +3857,7 @@ async function wifiGuestJoin(saved, fromLock) {
   let updReg = null;
 
   // «занят»: идёт партия или сбор игроков, вопросы, заставка, открыто окно, колода ещё раскладывается
-  window.appBusy = () => !!App.ctrl || ['', 'game', 'lobby', 'lock'].includes(App.screen) || sheetOpen() || !DECK.ready || !!$('.magic');
+  window.appBusy = () => !!App.ctrl || ['', 'game', 'lobby', 'wjoin', 'lock'].includes(App.screen) || sheetOpen() || !DECK.ready || !!$('.magic');
   // экран, на который вернуться после обновления (партия сюда не попадает: пока она идёт, обновление ждёт).
   // restore получает данные прежней версии: незнакомое — в меню
   const SCREENS = {

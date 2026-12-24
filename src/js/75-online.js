@@ -315,7 +315,7 @@ function showLobbyHost() {
   const wifi = c.mode === 'wifi';
   const free = MAX_GUESTS - c.members.length;
   if (c.nb > free) c.nb = free;
-  const el = show('lobby', `<div class="page"><div class="wrap">
+  const el = reshow('lobby', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>${wifi ? 'По Wi‑Fi' : 'Комната'}</h1>${netStatusHTML(c)}</div>
     ${wifi ? '' : `<div class="panel"><p class="hint center">Код комнаты — назовите его остальным</p><div class="code">${esc(c.code)}</div></div>`}
     <div class="panel"><h2>За столом</h2><div class="plist">
@@ -330,6 +330,7 @@ function showLobbyHost() {
     </div>
     <div class="mbtns"><button class="btn" id="lbGo">Начать партию</button><button class="btn ghost" id="lbClose">Закрыть игру</button></div>
   </div></div>`);
+  if (!el) return;
   onBack(el, () => { c.leave(); showMenu(); });
   bindSeg('lbNb', (v) => { c.nb = +v; c.save(); c.lobbyOut(); showLobbyHost(); });
   bindSeg('lbLvl', (v) => { c.lvl = +v; c.save(); c.lobbyOut(); });
@@ -345,13 +346,14 @@ function showLobbyGuest() {
   if (c.v && DECK.ready) { App.update(); return; }
   const l = c.lobby;
   const deckNote = DECK.ready ? '' : `<p class="hint">${c.mode === 'wifi' ? 'Жду колоду от хозяина…' : 'Колода не открыта на этом устройстве.'}</p>`;
-  const el = show('lobby', `<div class="page"><div class="wrap">
+  const el = reshow('lobby', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>${c.mode === 'wifi' ? 'По Wi‑Fi' : 'Комната ' + esc(c.code)}</h1>${netStatusHTML(c)}</div>
     <div class="panel">${l ? `<h2>За столом</h2><div class="plist"><div class="pli"><i class="dot"></i><b>${esc(l.host)}</b><span class="tag">хозяин</span></div>${l.members.map((n) => `<div class="pli"><i class="dot"></i><b>${esc(n)}</b><span class="tag">${n === c.name ? 'вы' : ''}</span></div>`).join('')}</div>`
     + `<p class="hint">Колода ${l.size} ${plural(l.size, 'карта', 'карты', 'карт')}${l.nb ? `, ботов: ${l.nb}` : ''}. Ждём, когда хозяин начнёт.</p>`
     : `<p>Соединяюсь с хозяином…</p><p class="hint">${c.mode === 'wifi' ? 'Оба устройства должны быть в одной сети Wi‑Fi.' : 'Проверьте код комнаты: у хозяина комната должна быть открыта.'}</p>`}${deckNote}</div>
     <div class="mbtns"><button class="btn sec" id="lgLeave">Выйти</button></div>
   </div></div>`);
+  if (!el) return;
   onBack(el, () => { c.leave(); DECK.ready ? showMenu() : showLock(showMenu); });
   $('#lgLeave').onclick = () => { c.finish(); DECK.ready ? showMenu() : showLock(showMenu); };
 }
@@ -465,7 +467,8 @@ async function wifiHostAdd(c) {
 // гость: сканировать приглашение → показать ответ → связь (и ключ колоды, если её ещё нет)
 async function wifiGuestJoin(saved, fromLock) {
   const back = () => { if (cam) cam.stop(); if (App.ctrl && App.ctrl.kind === 'guest') App.ctrl.finish(); if (fromLock || !DECK.ready) showLock(showMenu); else showMenu(); };
-  const el = show('lobby', `<div class="page"><div class="wrap"><div class="topbar">${BACK}<h1>Присоединиться</h1></div>
+  // свой экран, не «lobby»: лобби обновляется по таймеру и стёрло бы QR-код, пока хозяин его сканирует
+  const el = show('wjoin', `<div class="page"><div class="wrap"><div class="topbar">${BACK}<h1>Присоединиться</h1></div>
     ${SET.name ? '' : '<div class="panel"><div class="field"><label for="wjName">Ваше имя</label><input type="text" id="wjName" maxlength="14" placeholder="Как вас назвать" autocomplete="off"></div></div>'}
     <div class="panel" id="wjBox"><p>Наведите камеру на QR-код хозяина (у него: «Добавить игрока по QR-коду»).</p><div id="wjCam"></div>
     <button class="btn sec" id="wjTxt">Вставить код текстом</button></div>${WIFI_HELP}</div></div>`);

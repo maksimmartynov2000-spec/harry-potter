@@ -83,7 +83,6 @@ function viewCards(list, i) {
   function onKey(e) {
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
-    else if (e.key === 'Escape') s.close();
     else if (e.key === '+' || e.key === '=') zoomAt(Z.s * VW_STEP, 0, 0, true);
     else if (e.key === '-') zoomAt(Z.s / VW_STEP, 0, 0, true);
     else if (e.key === '0') reset(true);

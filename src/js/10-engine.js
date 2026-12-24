@@ -283,6 +283,20 @@ function checkEnd(G) {
   if (G.att != null) G.def = nextIn(G, G.att);
 }
 
+// ---------- кого сейчас ждут ----------
+// Для подсветки места за столом. Считается по виду игрока и только по открытому: сколько у кого карт, что на столе, чьи
+// роли. Карты в руке сюда не заглядывают — чем ходить и что можно побить, подсветка не подсказывает.
+function awaited(v) {
+  if (v.phase !== 'play') return [];
+  if (!v.table.length) {
+    const owe = Object.keys(v.owe || {}).map(Number);
+    if (owe.length) return owe;                                  // добирают карты
+    const lead = v.started ? v.att : v.first;
+    return lead != null ? [lead] : v.players.map((_, i) => i);   // козырей ни у кого нет — начать может любой
+  }
+  return [v.table.some((p) => !p.d) ? v.def : v.att];            // отбивается; всё покрыто — слово за тем, кто ходил
+}
+
 // ---------- что видит игрок ----------
 function viewFor(G, me) {
   const pub = (e) => {
