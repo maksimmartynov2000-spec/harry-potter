@@ -198,6 +198,14 @@ function applySpec(el, s) {
   } else el.removeAttribute('aria-label');
 }
 const DUR = () => (calm() ? 120 : 330);
+// стопка летит волной: каждая следующая карта на WAVE мс позже, но не больше WAVE_MAX — весь перелёт короче 0,6 с
+const WAVE = 22, WAVE_MAX = 180;
+const waveAt = (i) => (calm() ? 0 : Math.min(i * WAVE, WAVE_MAX));
+const turn = (deg) => `${calm() ? '' : 'perspective(900px) '}rotateY(${deg}deg)`;
+// в дальнем перелёте карту чуть приподнимают и мягко кладут; масштаб — отдельным свойством, перевороту не мешает
+function liftIn(el, opt) {
+  if (!calm()) el.firstChild.animate([{ scale: '1', easing: 'ease-out' }, { scale: '1.07', offset: 0.4, easing: 'ease-in-out' }, { scale: '1' }], { duration: opt.duration, delay: opt.delay });
+}
 
 // положение p карты, которая по раскладке стоит в base
 function tfm(base, p) {
@@ -221,16 +229,19 @@ function flyFrom(el, a, b, flip, delay) {
   const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
   el._an = el.animate([{ transform: tfm(b, a) }, { transform: tfm(b, b) }], opt);
   // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
-  if (Math.hypot(a.x - b.x, a.y - b.y) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
+  const far = Math.hypot(a.x - b.x, a.y - b.y);
+  if (far > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
+  if (far > 120) liftIn(el, opt);
+  if (flip) el.firstChild.animate([{ transform: turn(180) }, { transform: turn(180), offset: 0.12 }, { transform: turn(0) }], opt);
 }
 // улетает из a в b и исчезает; base — где элемент стоит по раскладке
-function flyAway(el, base, a, b, flip) {
+function flyAway(el, base, a, b, flip, delay) {
   stopFly(el);
-  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
+  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', delay: delay || 0, fill: 'both' };
   el.style.zIndex = 90;
   const an = el.animate([{ transform: tfm(base, a), opacity: 1 }, { transform: tfm(base, b), opacity: b.fade ? 0 : 1 }], opt);
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
+  liftIn(el, opt);
+  if (flip) el.firstChild.animate([{ transform: turn(0) }, { transform: turn(180) }], opt);
   an.onfinish = () => el.remove();
   an.oncancel = () => el.remove();
 }
@@ -252,11 +263,11 @@ function reconcile(v, G, evs, anim) {
   const layer = $('#cards');
   if (!layer) return;
   const S = sceneOf(v, G);
-  const src = {}, dst = {}, hidTo = {};
+  const src = {}, dst = {}, hidTo = {}, landTo = {};
   for (const e of evs) {
     if (!e.cs) continue;
     for (const c of e.cs) {
-      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; }
+      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; if (e.from === 'table') landTo[e.to === 'disc' ? 'ds' : 'o' + e.p + '-'] = 1; }
       else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
     }
   }
@@ -264,7 +275,8 @@ function reconcile(v, G, evs, anim) {
   // сначала прочитать, где летящие карты сейчас, потом двигать: иначе браузер пересчитывает страницу на каждой карте
   const cur = new Map();
   if (anim) for (const [k, o] of R.els) { const p = nowAt(o); if (p) cur.set(k, p); }
-  let delay = 0;
+  let delay = 0, wave = 0;
+  const offTable = (k) => src[k] && src[k].z === 'table';   // стопка со стола — волной
   for (const [k, s] of S) {
     const o = R.els.get(k);
     if (o) {
@@ -274,7 +286,7 @@ function reconcile(v, G, evs, anim) {
       if (!anim) stopFly(o.el);
       if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
       applySpec(o.el, s);
-      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
+      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face, offTable(k) ? waveAt(wave++) : 0);
       o.spec = s;
     } else {
       const el = mkCard(k);
@@ -286,8 +298,9 @@ function reconcile(v, G, evs, anim) {
       if (src[k]) from = zoneSpec(G, v, src[k].z, src[k].p);
       else if (/^o\d/.test(k)) { const p = +k.slice(1, k.indexOf('-')); if (hidTo[p]) from = zoneSpec(G, v, hidTo[p], null); }
       else if (k === 'tg') from = null;
-      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = Math.min(delay + 70, 420); }
-      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = calm() ? 0 : Math.min(delay + 45, WAVE_MAX); }
+      // рубашка, под которую сейчас прилетят карты со стола, проявляется, когда они долетают
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: !calm() && landTo[/^ds/.test(k) ? 'ds' : k.slice(0, k.indexOf('-') + 1)] ? DUR() * 0.7 : 0, fill: 'backwards' });
     }
   }
   for (const [k, o] of R.els) {
@@ -300,7 +313,7 @@ function reconcile(v, G, evs, anim) {
     if (to && to.face === undefined) to.face = o.spec.face;
     const from = o.el._drop || cur.get(k) || o.spec;
     if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
-    if (to) flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face);
+    if (to) flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face, offTable(k) ? waveAt(wave++) : 0);
     else o.el.remove();
   }
 }
@@ -434,9 +447,23 @@ function noticeFirst(v) {
   banner(v.first === v.me ? 'Вы ходите первым' : `Первым ходит ${v.players[v.first].name}`, v.first === v.me ? 'У вас младший козырь' : 'У этого игрока младший козырь', '');
 }
 
+// золотые искры вокруг герба: только transform и opacity, один раз
+function sparks(n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i + Math.random()) / n * 2 * Math.PI, d = 90 + Math.random() * 130;
+    h += `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 0.8 - 20)}px;--s:${(3 + Math.random() * 5).toFixed(1)}px;--d:${(0.1 + Math.random() * 0.6).toFixed(2)}s"></i>`;
+  }
+  return `<div class="eo-sp" aria-hidden="true">${h}</div>`;
+}
+// конец партии: победа — герб сияет, искры; дурак — герб притушен, спокойно; ничья — без искр.
+// Кнопки работают сразу, анимация — только если партия закончилась на глазах
 function showOver(v, fresh) {
   const el = $('#endov');
   const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.evn;
+  if (R.overShown === key && !el.hidden) return;   // уже показано: кнопку под пальцем не перерисовываем
+  const kind = v.fool == null ? 'draw' : v.fool === v.me ? 'lose' : 'win';
+  const live = fresh && R.overShown !== key && !calm();
   let title, sub;
   if (v.fool == null) { title = 'Ничья'; sub = 'Последние карты вышли одновременно'; }
   else if (v.fool === v.me) { title = 'Вы остались дураком'; sub = 'В следующий раз повезёт'; }
@@ -444,7 +471,8 @@ function showOver(v, fresh) {
   if (fresh && R.overShown !== key) { sfx(v.fool === v.me ? 'lose' : 'win'); }
   R.overShown = key;
   const c = App.ctrl;
-  el.innerHTML = `<div class="endbox"><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
+  el.className = `endov ${kind}${live ? ' live' : ''}`;
+  el.innerHTML = `<div class="endbox"><div class="eo-crest">${crestHTML()}${live && kind === 'win' ? sparks(28) : ''}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
     + (c && c.again ? '<button class="btn" id="eoAgain">Ещё партия</button>' : '<p class="hint">Новую партию начинает хозяин</p>')
     + '<button class="btn sec" id="eoMenu">В меню</button></div></div>';
   el.hidden = false;

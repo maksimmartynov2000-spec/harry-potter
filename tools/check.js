@@ -171,8 +171,11 @@ async function lockTest() {
 async function views() {
   console.log('Вид на устройствах (светлая и тёмная тема):');
   const list = QUICK ? DEVICES.filter((d) => d[0].startsWith('iphone15') || d[0].startsWith('ipadpro11')) : DEVICES;
-  for (const [nm, w, h] of list) {
-    for (const scheme of ['light', 'dark']) {
+  // по три экрана одновременно — так втрое быстрее
+  const jobs = list.flatMap((d) => ['light', 'dark'].map((scheme) => [...d, scheme]));
+  await Promise.all([0, 1, 2].map(async () => {
+    while (jobs.length) {
+      const [nm, w, h, scheme] = jobs.shift();
       const { ctx, page, errs } = await open(w, h, { scheme });
       await unlock(page);
       if (scheme === 'light' || nm === 'iphone15') {
@@ -221,7 +224,7 @@ async function views() {
       ok(!errs.length, `${nm} ${scheme}: без ошибок JS ${errs.join('; ')}`);
       await ctx.close();
     }
-  }
+  }));
 }
 
 // ---------- касания и перетаскивание ----------
@@ -915,6 +918,140 @@ async function hand() {
     })(),
   ]);
 }
+// ---------- вид и звук: полёт карт, конец партии, главное меню, звуки ----------
+async function look() {
+  console.log('Полёт карт, конец партии, меню и звуки:');
+  // стол уходит в бито / мне / сопернику — что запустилось на картах
+  const fly = (page, k, to) => page.evaluate(([k, to]) => {
+    const G = App.ctrl.G, cs = G.table.flatMap((p) => [p.a, p.d]).filter(Boolean);
+    if (k === 'bito') G.disc.push(...cs); else G.players[to].hand.push(...cs);
+    G.table = [];
+    ev(G, { k, p: to, from: 'table', to: k === 'bito' ? 'disc' : 'h', cs });
+    App.update();
+    const an = document.getAnimations().filter((a) => a.effect.target.closest('#cards')), tm = an.map((a) => a.effect.getComputedTiming());
+    return { n: cs.length, end: Math.max(...tm.map((t) => t.endTime)), waves: new Set(tm.map((t) => t.delay)).size, delay: Math.max(...tm.map((t) => t.delay)), d3: an.some((a) => JSON.stringify(a.effect.getKeyframes()).includes('perspective')), lift: an.some((a) => a.effect.getKeyframes().some((x) => x.scale && x.scale !== '1')) };
+  }, [k, to]);
+  // всё долетело, улетевшие карты убраны (на загруженной машине — чуть позже, поэтому ждём, а длительность меряет fly)
+  const rest = (page) => until(page, () => document.querySelectorAll('#cards .cd').length === R.els.size && !document.getAnimations().some((a) => a.effect.target.closest('#cards')), null, 4000);
+  const over = (page, fool) => page.evaluate((f) => {
+    const G = App.ctrl.G;
+    G.phase = 'play'; App.update();
+    G.phase = 'over'; G.fool = f; G.table = []; G.deck = []; G.players.forEach((p, i) => { p.place = i === f ? 0 : 1; if (i !== f) p.hand = []; });
+    ev(G, { k: 'over', p: 0 });
+    App.update();
+  }, fool);
+  const endState = (page) => page.evaluate(() => {
+    const e = document.querySelector('#endov'), b = e.querySelector('.endbox').getBoundingClientRect(), btn = [...e.querySelectorAll('button')].map((x) => x.getBoundingClientRect());
+    return { crest: !!e.querySelector('.hcrest'), sparks: e.querySelectorAll('.eo-sp i').length, run: document.getAnimations().filter((a) => a.effect.target.closest('#endov')).length, fits: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth && btn.every((r) => r.height >= 44 && r.bottom <= innerHeight), end: Math.max(0, ...document.getAnimations().filter((a) => a.effect.target.closest('#endov')).map((a) => a.effect.getComputedTiming().endTime)) };
+  });
+  await Promise.all([
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852);
+      await unlock(page);
+      await newSolo(page, 2, 36);
+      for (const [k, to, nm] of [['bito', 1, 'в бито'], ['take', 0, 'мне'], ['take', 2, 'сопернику']]) {
+        await setTable(page, { n: 6, pairs: 6, att: 1, def: to === 1 ? 2 : to });
+        await sleep(700);
+        const r = await fly(page, k, to);
+        ok(r.n === 12 && r.end <= 600 && r.waves >= 6 && r.lift && (r.d3 || k === 'take' && !to), `двенадцать карт ${nm}: волной, весь перелёт ${Math.round(r.end)} мс`);
+        ok(await rest(page) && await page.evaluate(intact), `${nm}: долетели, лишних карт на столе нет`);
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await setTable(page, { n: 6, pairs: 6, att: 1, def: 2 });
+      await sleep(400);
+      const r = await fly(page, 'bito', 1);
+      ok(r.end <= 200 && !r.delay && !r.d3 && !r.lift, `«Уменьшение движения»: перелёт ${Math.round(r.end)} мс, без волны, подъёма и объёма`);
+      await over(page, 1);
+      const e = await endState(page);
+      ok(e.crest && !e.sparks && !e.run, `«Уменьшение движения»: конец партии сразу, без искр ${JSON.stringify(e)}`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
+    ...[['iphone-se', 375, 667], ['iphone-se-land', 667, 375], ['macbook', 1512, 900]].map(async ([nm, w, h]) => {
+      const { ctx, page, errs } = await open(w, h);
+      await unlock(page);
+      await newSolo(page, 2, 36);
+      await setTable(page, { n: 6, att: 0, def: 1 });
+      const res = [];
+      for (const [k, f] of [['победа', 1], ['дурак', 0], ['ничья', null]]) {
+        await over(page, f);
+        const e = await endState(page);
+        if (!(e.crest && (f === 1 ? e.sparks > 10 : !e.sparks) && e.end <= 2500 && e.run > 0)) res.push(k + ' ' + JSON.stringify(e));
+        await sleep(420);
+        if (!(await endState(page)).fits) res.push(k + ': не помещается');
+        await shot(page, `end-${nm}-${f == null ? 'draw' : f ? 'win' : 'lose'}`);
+      }
+      ok(!res.length, `${nm}: победа — искры, дурак и ничья — спокойно; всё на экране ${res.join('; ')}`);
+      // пересдача: перерисовка не трогает кнопку, нажать можно сразу
+      await over(page, 1);
+      ok(await page.evaluate(() => { const b = document.querySelector('#eoAgain'); App.update(); App.update(); const same = b === document.querySelector('#eoAgain'), id = App.ctrl.G.trump, g = App.ctrl.G; const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit !== b) return false; b.click(); return same && !!id && App.ctrl.G !== g && App.ctrl.G.phase === 'play' && document.querySelector('#endov').hidden; }), `${nm}: «Ещё партия» работает сразу, не дожидаясь искр`);
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    }),
+    // главное меню: по центру, читается в обеих темах
+    ...[[393, 852], [1512, 900]].flatMap(([w, h]) => ['light', 'dark'].map(async (scheme) => {
+      const { ctx, page } = await open(w, h, { scheme });
+      await unlock(page);
+      await sleep(300);
+      const gap = await page.evaluate(() => { const a = document.querySelector('.mhead').getBoundingClientRect(), b = document.querySelector('.links').getBoundingClientRect(); return { d: Math.abs(a.top - (innerHeight - b.bottom)), scroll: document.documentElement.scrollHeight - innerHeight, wide: document.documentElement.scrollWidth - innerWidth }; });
+      ok(gap.d <= 40 && gap.scroll <= 0 && gap.wide <= 0, `${w}×${h} ${scheme}: меню по центру ${JSON.stringify(gap)}`);
+      const els = await page.evaluate(() => {
+        const l = ['.title', '.lead', '.lnk'].map((s) => { const e = document.querySelector('.menu ' + s), r = e.getBoundingClientRect(); return { s, c: getComputedStyle(e).color, x: r.left, y: r.top, w: r.width, h: r.height }; });
+        document.querySelectorAll('.menu .title, .menu .lead, .menu .lnk').forEach((e) => { e.style.color = 'transparent'; });
+        return l;
+      });
+      const png = (await page.screenshot()).toString('base64');
+      const c = await page.evaluate(async ([els, png]) => {
+        const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
+        const cv = document.createElement('canvas'), k = im.width / innerWidth; cv.width = im.width; cv.height = im.height;
+        const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+        const L = (r, g, b) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        return els.map((e) => {
+          const t = L(...e.c.match(/[\d.]+/g).slice(0, 3).map(Number)), d = x.getImageData(e.x * k, e.y * k, e.w * k, e.h * k).data, all = [];
+          for (let i = 0; i < d.length; i += 4) { const b = L(d[i], d[i + 1], d[i + 2]); all.push((Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05)); }
+          all.sort((a, b) => a - b);
+          return +all[Math.floor(all.length * 0.001)].toFixed(2);
+        });
+      }, [els, png]);
+      ok(c[0] >= 3 && c[1] >= 4.5 && c[2] >= 4.5, `${w}×${h} ${scheme}: контраст названия ${c[0]}, подписи ${c[1]}, ссылок ${c[2]}`);
+      await ctx.close();
+    })),
+    // звуки: рендерим в память и смотрим на волну
+    (async () => {
+      const { ctx, page } = await open(393, 852);
+      await unlock(page);
+      const r = await page.evaluate(async () => {
+        const render = async (name) => {
+          const c = new OfflineAudioContext(1, 44100 * 0.8, 44100), g = c.createGain(), b = c.createBuffer(1, 44100, 44100), d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          g.gain.value = 0.55; g.connect(c.destination);
+          const was = { ctx: SND.ctx, out: SND.out, noise: SND.noise };
+          Object.assign(SND, { ctx: c, out: g, noise: b });
+          SFX[name]();
+          Object.assign(SND, was);
+          return (await c.startRendering()).getChannelData(0);
+        };
+        const peak = (w, a, b) => { let m = 0; for (let i = Math.floor(a * 44100); i < Math.min(w.length, b * 44100); i++) m = Math.max(m, Math.abs(w[i])); return m; };
+        const out = {};
+        for (const n of ['card', 'cover', 'draw']) { const p = []; for (let i = 0; i < 10; i++) p.push(+peak(await render(n), 0, 0.8).toFixed(3)); out[n] = [Math.min(...p), Math.max(...p)]; }
+        const bito = []; for (let i = 0; i < 8; i++) { const w = await render('bito'); bito.push([peak(w, 0, 0.3), peak(w, 0.32, 0.37), peak(w, 0.38, 0.5), peak(w, 0.7, 0.8)]); }
+        out.bito = [0, 1, 2, 3].map((k) => +(bito.reduce((s, x) => s + x[k], 0) / 8).toFixed(3));
+        // звук выключен — ничего не создаётся
+        let made = 0;
+        const c = SND.ctx;
+        SND.ctx = { state: 'running', currentTime: 0, createOscillator() { made++; throw 0; }, createBufferSource() { made++; throw 0; } };
+        SET.sound = false; sfx('bito'); sfx('card'); const off = made;
+        SET.sound = true; SND.last = {}; sfx('bito'); const on = made;
+        SND.ctx = c;
+        return { ...out, off, on };
+      });
+      ok(['card', 'cover', 'draw'].every((n) => r[n][1] > r[n][0] * 1.05 && r[n][1] < 0.6 && r[n][0] > 0.01), `карты звучат каждый раз чуть по-разному, без перегруза ${JSON.stringify([r.card, r.cover, r.draw])}`);
+      ok(r.bito[2] > r.bito[1] * 1.5 && r.bito[2] < 0.5 && r.bito[3] < 0.01, `бито: шорох, потом мягкий хлопок приземления ${JSON.stringify(r.bito)}`);
+      ok(r.off === 0 && r.on > 0, 'звук выключен — молчат и новые звуки');
+      await ctx.close();
+    })(),
+  ]);
+}
 // сеть без брокеров: сообщения никуда не уходят
 const installFakeSolo = (page) => page.evaluate(() => { Net.available = () => true; Net.room = (code, role, me, onMsg, onStatus) => { setTimeout(() => onStatus && onStatus(1, 1), 10); return { code, online: 1, total: 1, recheck() {}, close() {}, send() { return Promise.resolve(); } }; }; });
 
@@ -1106,7 +1243,7 @@ async function fromOld() {
   browser = await chromium.launch();
   try {
     const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
-    const parts = { files, bugs, hand, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    const parts = { files, bugs, hand, look, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
     for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
     for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·930982d6">
+<meta name="app-build" content="2026-12-24·feb8d0d0">
 <meta name="app-version" content="13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -36,13 +36,13 @@
   --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px);
   --bg: #f3ecdf; --ink: #22180c; --mut: #6d5f4a; --card: #fffaf1; --line: #e0d3bb;
-  --gold: #a87a26; --gold2: #d6ad5b; --btn: #7b1e24; --btnInk: #fff8ec; --warn: #9c1c22;
+  --gold: #a87a26; --goldT: #83590f; --gold2: #d6ad5b; --btn: #7b1e24; --btnInk: #fff8ec; --warn: #9c1c22;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0d1210; --ink: #efe6d3; --mut: #a59a84; --card: #18201c; --line: #2b3630; --gold: #d9b25c; --gold2: #f1d58e; --btn: #d6ad5b; --btnInk: #1b1206; --warn: #e0656a; color-scheme: dark; }
+  :root { --bg: #0d1210; --ink: #efe6d3; --mut: #a59a84; --card: #18201c; --line: #2b3630; --gold: #d9b25c; --goldT: #d9b25c; --gold2: #f1d58e; --btn: #d6ad5b; --btnInk: #1b1206; --warn: #e0656a; color-scheme: dark; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 var(--sans); -webkit-text-size-adjust: 100%; }
@@ -54,6 +54,21 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 /* ---------- страницы меню ---------- */
 .page { min-height: 100dvh; padding: calc(var(--sat) + 14px) calc(var(--sar) + 16px) calc(var(--sab) + 24px) calc(var(--sal) + 16px); }
 .wrap { max-width: 560px; margin: 0 auto; }
+/* главное меню: по центру экрана; за гербом — мягкое сияние, по фону — еле заметные звёзды (всё неподвижно) */
+.page.menu { --cr: 150px; --star: rgba(150, 104, 24, .34); --halo: rgba(222, 176, 84, .26); position: relative; display: grid; align-content: center; overflow: hidden; isolation: isolate; }
+.menu .crest { width: var(--cr); }
+.menu .wrap { width: 100%; }
+.mhead { position: relative; }
+.mhead::before { content: ""; position: absolute; z-index: -1; left: 50%; top: calc(14px + var(--cr) / 2); width: calc(var(--cr) * 3.2); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle closest-side, var(--halo) 0 22%, color-mix(in srgb, var(--halo) 45%, transparent) 48%, transparent 100%); }
+.page.menu::before { content: ""; position: absolute; z-index: -2; inset: 0; pointer-events: none;
+  /* под текстом звёзд нет: точка у слова читается как знак */
+  --hole: linear-gradient(#000 0 12%, transparent 20% 82%, #000 90%); -webkit-mask-image: var(--hole); mask-image: var(--hole);
+  background-image: radial-gradient(circle at 40px 70px, var(--star) 0 1.2px, transparent 2px), radial-gradient(circle at 210px 34px, var(--star) 0 .8px, transparent 1.6px), radial-gradient(circle at 128px 190px, var(--star) 0 1px, transparent 1.8px), radial-gradient(circle at 286px 262px, var(--star) 0 1.4px, transparent 2.2px), radial-gradient(circle at 22px 330px, var(--star) 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 90px 40px, var(--star) 0 .8px, transparent 1.5px), radial-gradient(circle at 390px 150px, var(--star) 0 1.2px, transparent 2px), radial-gradient(circle at 250px 420px, var(--star) 0 1px, transparent 1.8px);
+  background-size: 331px 397px, 331px 397px, 331px 397px, 331px 397px, 331px 397px, 467px 541px, 467px 541px, 467px 541px; }
+@media (prefers-color-scheme: dark) { .page.menu { --star: rgba(255, 238, 196, .42); --halo: rgba(214, 173, 91, .22); } }
+@media (min-width: 700px) and (min-height: 700px) { .page.menu { --cr: 196px; } .page.menu::before { --hole: radial-gradient(ellipse 480px 46% at 50% 50%, transparent 0 78%, #000 100%); } .menu .title { font-size: 48px; } }
 .crest { width: 150px; margin: 14px auto 4px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .28)); }
 
 /* ---------- герб (43-crest.js): медальон ---------- */
@@ -71,7 +86,7 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 @keyframes hcShine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
 @keyframes hcGlow { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(255, 226, 150, .55), 0 0 18px 2px rgba(255, 205, 110, .35); } 50% { box-shadow: 0 0 0 2px rgba(255, 236, 180, .9), 0 0 38px 8px rgba(255, 210, 120, .6); } }
 @media (prefers-reduced-motion: reduce) { .hcrest.live .hc-disc, .hcrest.live .hc-shine, .hc-img.new { animation: none; } .hcrest.live .hc-shine { display: none; } }
-.title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--gold); letter-spacing: .01em; }
+.title { text-align: center; font-size: 40px; margin: 6px 0 2px; color: var(--goldT); letter-spacing: .01em; }
 .lead { color: var(--mut); margin: 4px 0 22px; font-size: 17px; }
 .center { text-align: center; }
 .topbar { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -87,7 +102,7 @@ h1, h2, h3, .title { font-family: var(--serif); font-weight: 700; }
 .hint { color: var(--mut); font-size: 15px; margin: 8px 0 0; }
 .mbtns { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
 .links { display: flex; justify-content: center; gap: 22px; margin-top: 8px; }
-.lnk { border: 0; background: none; color: var(--gold); font-size: 17px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+.lnk { border: 0; background: none; color: var(--goldT); font-size: 17px; min-height: 44px; padding: 0 6px; cursor: pointer; }
 .btn { min-height: 52px; padding: 10px 18px; border-radius: 14px; border: 1px solid transparent; background: var(--btn); color: var(--btnInk); font-weight: 600; font-size: 17px; cursor: pointer; }
 .btn:disabled { opacity: .45; }
 .btn.sec { background: var(--card); color: var(--ink); border-color: var(--line); }
@@ -123,7 +138,9 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
 @media (orientation: landscape) and (max-height: 500px) {
   .page.menu { padding-top: calc(var(--sat) + 8px); padding-bottom: calc(var(--sab) + 8px); }
   .menu .wrap { max-width: 820px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: center; min-height: calc(100dvh - var(--sat) - var(--sab) - 16px); }
-  .menu .crest { width: min(150px, 36vh); margin-top: 0; }
+  .page.menu { --cr: min(150px, 36vh); }
+  .menu .crest { margin-top: 0; }
+  .mhead::before { top: calc(var(--cr) / 2); }
   .menu .title { font-size: 34px; }
   .menu .lead { margin-bottom: 0; }
   .menu .mbtns { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 4px; }
@@ -267,12 +284,27 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
 .banner.no b { color: #e6dbc3; }
 .endov { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(0, 0, 0, .35); }
 .endbox { background: rgba(14, 12, 9, .95); border: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); border-radius: 22px; padding: 22px 24px; text-align: center; width: min(380px, calc(100% - 40px)); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+/* герб в конце партии: победа — сияет, искры; дурак — притушен */
+.eo-crest { position: relative; width: 104px; margin: 0 auto 12px; }
+.endov.win .hc-disc { box-shadow: 0 0 0 1.5px rgba(255, 230, 165, .7), 0 0 34px 8px rgba(255, 205, 110, .42); }
+.endov.win.live .hc-shine { display: block; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, .7) 50%, transparent 62%) no-repeat; background-size: 260% 100%; animation: hcShine 2s ease-out .25s 1 both; }
+.endov.lose .hcrest { filter: saturate(.4) brightness(.62); }
+.endov.lose .endbox { border-color: rgba(255, 255, 255, .16); }
+.endov.lose .endbox h2 { color: #d8ccb2; }
+.endov.live { animation: eoIn .3s ease-out; }
+.endov.live .endbox { animation: eoBox .3s cubic-bezier(.2, .8, .3, 1); }
+@keyframes eoIn { from { opacity: 0; } }
+@keyframes eoBox { from { transform: translateY(16px) scale(.96); } }
+.eo-sp { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.eo-sp i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: radial-gradient(circle, #fffbe8 0 25%, #ffd577 55%, rgba(255, 200, 90, 0) 100%); opacity: 0; animation: eoSpark 1.4s cubic-bezier(.12, .7, .3, 1) var(--d) both; }
+@keyframes eoSpark { 0% { transform: none; opacity: 0; } 12% { opacity: 1; } 60% { opacity: .9; } 100% { transform: translate(var(--x), calc(var(--y) + 36px)) scale(.5); opacity: 0; } }
 .endbox h2 { margin: 0 0 6px; font-size: 30px; color: var(--trim); }
 .endbox p { margin: 0 0 16px; color: #d8ccb2; }
 .endbox .acts { display: flex; flex-direction: column; gap: 10px; }
 .endbox .btn { background: var(--trim); color: #1a1206; }
 .endbox .btn.sec { background: transparent; color: #f1e7d0; border-color: rgba(255, 255, 255, .25); }
 .endbox .hint { color: #bfb29a; }
+@media (orientation: landscape) and (max-height: 500px) { .eo-crest { width: 76px; margin-bottom: 6px; } .endbox { padding: 14px 20px; } .endbox p { margin-bottom: 10px; } .endbox .acts { flex-direction: row-reverse; } .endbox .acts .btn { flex: 1; } }
 .wait-note { position: absolute; z-index: 25; left: 50%; top: calc(max(var(--sat), 6px) + 56px); transform: translateX(-50%); background: rgba(150, 40, 40, .9); color: #fff; font-size: 14px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .tbl .tag.say { animation: none; } }
 
@@ -1512,7 +1544,7 @@ function magicStart(min) {
 /* ===== js/45-sound.js ===== */
 // ===================== ЗВУК =====================
 // Все звуки синтезируются в самой игре (Web Audio): файлов нет, сайт не тяжелеет.
-// Звуки карт: шлепок по столу, шорох из колоды, бито, «поймали». Включаются первым касанием (так требуют браузеры). На iPhone звук подчиняется переключателю «Без звука»
+// Звуки карт: шлепок по столу, шорох из колоды, бито. Включаются первым касанием (так требуют браузеры). На iPhone звук подчиняется переключателю «Без звука»
 // (тип сессии «ambient»: не прерывает музыку и подкасты). Выключить — «Настройки → Звук».
 
 const SND = { ctx: null, out: null, noise: null, last: {} };
@@ -1586,23 +1618,29 @@ function hiss(dur, o) {
 }
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // номер ноты MIDI → частота
 
+// карты не звучат одинаково: каждый раз чуть другая высота (±8 %) и громкость (±15 %)
+const some = (k) => 1 - k + Math.random() * 2 * k;
+
 const SFX = {
   // карта легла на стол
-  card() { hiss(0.05, { f: 2400, q: 1.4, vol: 0.22 }); tone(170, 0.07, { f2: 90, vol: 0.18 }); },
+  card() { const f = some(0.08), v = some(0.15); hiss(0.05, { f: 2400 * f, q: 1.4, vol: 0.22 * v }); tone(170 * f, 0.07, { f2: 90 * f, vol: 0.18 * v }); },
   // покрыли: чуть звонче
-  cover() { hiss(0.05, { f: 3000, q: 1.6, vol: 0.22 }); tone(220, 0.08, { f2: 110, vol: 0.16 }); },
+  cover() { const f = some(0.08), v = some(0.15); hiss(0.05, { f: 3000 * f, q: 1.6, vol: 0.22 * v }); tone(220 * f, 0.08, { f2: 110 * f, vol: 0.16 * v }); },
   // карта из колоды
-  draw() { hiss(0.09, { f: 1800, f2: 4200, q: 1.8, vol: 0.12 }); },
+  draw() { const f = some(0.08); hiss(0.09, { f: 1800 * f, f2: 4200 * f, q: 1.8, vol: 0.12 * some(0.15) }); },
   // перемешали
   shuffle() { for (let i = 0; i < 7; i++) hiss(0.05, { f: 2000 + (i % 3) * 600, q: 2, vol: 0.1, at: i * 0.045 }); },
-  // стол ушёл в бито
-  bito() { hiss(0.32, { f: 900, f2: 2600, q: 0.9, vol: 0.2 }); },
+  // стол ушёл в бито: шорох, а когда стопка долетела — мягкий глухой хлопок
+  bito() {
+    const f = some(0.08), v = some(0.15), at = DUR() / 1000 + 0.05;
+    hiss(0.32, { f: 900 * f, f2: 2600 * f, q: 0.9, vol: 0.2 * v });
+    hiss(0.09, { ft: 'lowpass', f: 620 * f, q: 0.6, vol: 0.3 * v, at }); tone(118 * f, 0.13, { f2: 62 * f, vol: 0.2 * v, at });
+  },
   // забрали стол
   take() { for (let i = 0; i < 3; i++) hiss(0.08, { f: 1500 - i * 200, q: 1.2, vol: 0.16, at: i * 0.06 }); tone(150, 0.15, { f2: 80, vol: 0.12, at: 0.12 }); },
   // «Беру»
   say() { tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.1 }); tone(NOTE(64), 0.18, { type: 'triangle', vol: 0.1, at: 0.09 }); },
-  // поймали
-  // всё честно — ошибся тот, кто ловил
+  // карту взяли в руку, забрали со стола
   pick() { tone(660, 0.05, { type: 'triangle', vol: 0.07 }); },
   no() { tone(220, 0.16, { type: 'square', vol: 0.04 }); },
   win() { [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), i === 3 ? 0.8 : 0.2, { type: 'triangle', vol: 0.13, at: i * 0.11 })); },
@@ -1821,6 +1859,14 @@ function applySpec(el, s) {
   } else el.removeAttribute('aria-label');
 }
 const DUR = () => (calm() ? 120 : 330);
+// стопка летит волной: каждая следующая карта на WAVE мс позже, но не больше WAVE_MAX — весь перелёт короче 0,6 с
+const WAVE = 22, WAVE_MAX = 180;
+const waveAt = (i) => (calm() ? 0 : Math.min(i * WAVE, WAVE_MAX));
+const turn = (deg) => `${calm() ? '' : 'perspective(900px) '}rotateY(${deg}deg)`;
+// в дальнем перелёте карту чуть приподнимают и мягко кладут; масштаб — отдельным свойством, перевороту не мешает
+function liftIn(el, opt) {
+  if (!calm()) el.firstChild.animate([{ scale: '1', easing: 'ease-out' }, { scale: '1.07', offset: 0.4, easing: 'ease-in-out' }, { scale: '1' }], { duration: opt.duration, delay: opt.delay });
+}
 
 // положение p карты, которая по раскладке стоит в base
 function tfm(base, p) {
@@ -1844,16 +1890,19 @@ function flyFrom(el, a, b, flip, delay) {
   const opt = { duration: DUR() + (flip ? 60 : 0), easing: 'cubic-bezier(.2,.75,.25,1)', delay: delay || 0, fill: 'backwards' };
   el._an = el.animate([{ transform: tfm(b, a) }, { transform: tfm(b, b) }], opt);
   // дальний перелёт — пока летит, касание по ней не считается касанием карты (см. onDown)
-  if (Math.hypot(a.x - b.x, a.y - b.y) > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], opt);
+  const far = Math.hypot(a.x - b.x, a.y - b.y);
+  if (far > 40) el._flyUntil = performance.now() + opt.duration + opt.delay;
+  if (far > 120) liftIn(el, opt);
+  if (flip) el.firstChild.animate([{ transform: turn(180) }, { transform: turn(180), offset: 0.12 }, { transform: turn(0) }], opt);
 }
 // улетает из a в b и исчезает; base — где элемент стоит по раскладке
-function flyAway(el, base, a, b, flip) {
+function flyAway(el, base, a, b, flip, delay) {
   stopFly(el);
-  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' };
+  const opt = { duration: DUR(), easing: 'cubic-bezier(.3,.6,.3,1)', delay: delay || 0, fill: 'both' };
   el.style.zIndex = 90;
   const an = el.animate([{ transform: tfm(base, a), opacity: 1 }, { transform: tfm(base, b), opacity: b.fade ? 0 : 1 }], opt);
-  if (flip) el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], opt);
+  liftIn(el, opt);
+  if (flip) el.firstChild.animate([{ transform: turn(0) }, { transform: turn(180) }], opt);
   an.onfinish = () => el.remove();
   an.oncancel = () => el.remove();
 }
@@ -1875,11 +1924,11 @@ function reconcile(v, G, evs, anim) {
   const layer = $('#cards');
   if (!layer) return;
   const S = sceneOf(v, G);
-  const src = {}, dst = {}, hidTo = {};
+  const src = {}, dst = {}, hidTo = {}, landTo = {};
   for (const e of evs) {
     if (!e.cs) continue;
     for (const c of e.cs) {
-      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; }
+      if (c) { if (!src[c]) src[c] = { z: e.from, p: e.p }; dst[c] = { z: e.to, p: e.p }; if (e.from === 'table') landTo[e.to === 'disc' ? 'ds' : 'o' + e.p + '-'] = 1; }
       else if (e.to === 'h' && (e.from === 'deck' || e.from === 'disc')) hidTo[e.p] = e.from;
     }
   }
@@ -1887,7 +1936,8 @@ function reconcile(v, G, evs, anim) {
   // сначала прочитать, где летящие карты сейчас, потом двигать: иначе браузер пересчитывает страницу на каждой карте
   const cur = new Map();
   if (anim) for (const [k, o] of R.els) { const p = nowAt(o); if (p) cur.set(k, p); }
-  let delay = 0;
+  let delay = 0, wave = 0;
+  const offTable = (k) => src[k] && src[k].z === 'table';   // стопка со стола — волной
   for (const [k, s] of S) {
     const o = R.els.get(k);
     if (o) {
@@ -1897,7 +1947,7 @@ function reconcile(v, G, evs, anim) {
       if (!anim) stopFly(o.el);
       if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
       applySpec(o.el, s);
-      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face);
+      if (anim) flyFrom(o.el, prev, s, !prev.face && !!s.face, offTable(k) ? waveAt(wave++) : 0);
       o.spec = s;
     } else {
       const el = mkCard(k);
@@ -1909,8 +1959,9 @@ function reconcile(v, G, evs, anim) {
       if (src[k]) from = zoneSpec(G, v, src[k].z, src[k].p);
       else if (/^o\d/.test(k)) { const p = +k.slice(1, k.indexOf('-')); if (hidTo[p]) from = zoneSpec(G, v, hidTo[p], null); }
       else if (k === 'tg') from = null;
-      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = Math.min(delay + 70, 420); }
-      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      if (from) { flyFrom(el, from, s, from.face === null && !!s.face, delay); delay = calm() ? 0 : Math.min(delay + 45, WAVE_MAX); }
+      // рубашка, под которую сейчас прилетят карты со стола, проявляется, когда они долетают
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: !calm() && landTo[/^ds/.test(k) ? 'ds' : k.slice(0, k.indexOf('-') + 1)] ? DUR() * 0.7 : 0, fill: 'backwards' });
     }
   }
   for (const [k, o] of R.els) {
@@ -1923,7 +1974,7 @@ function reconcile(v, G, evs, anim) {
     if (to && to.face === undefined) to.face = o.spec.face;
     const from = o.el._drop || cur.get(k) || o.spec;
     if (o.el._drop) { o.el.style.translate = ''; o.el._drop = null; }
-    if (to) flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face);
+    if (to) flyAway(o.el, o.spec, from, to, !!o.spec.face && !to.face, offTable(k) ? waveAt(wave++) : 0);
     else o.el.remove();
   }
 }
@@ -2057,9 +2108,23 @@ function noticeFirst(v) {
   banner(v.first === v.me ? 'Вы ходите первым' : `Первым ходит ${v.players[v.first].name}`, v.first === v.me ? 'У вас младший козырь' : 'У этого игрока младший козырь', '');
 }
 
+// золотые искры вокруг герба: только transform и opacity, один раз
+function sparks(n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i + Math.random()) / n * 2 * Math.PI, d = 90 + Math.random() * 130;
+    h += `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 0.8 - 20)}px;--s:${(3 + Math.random() * 5).toFixed(1)}px;--d:${(0.1 + Math.random() * 0.6).toFixed(2)}s"></i>`;
+  }
+  return `<div class="eo-sp" aria-hidden="true">${h}</div>`;
+}
+// конец партии: победа — герб сияет, искры; дурак — герб притушен, спокойно; ничья — без искр.
+// Кнопки работают сразу, анимация — только если партия закончилась на глазах
 function showOver(v, fresh) {
   const el = $('#endov');
   const key = (App.ctrl && App.ctrl.gid ? App.ctrl.gid() : '') + ':' + v.evn;
+  if (R.overShown === key && !el.hidden) return;   // уже показано: кнопку под пальцем не перерисовываем
+  const kind = v.fool == null ? 'draw' : v.fool === v.me ? 'lose' : 'win';
+  const live = fresh && R.overShown !== key && !calm();
   let title, sub;
   if (v.fool == null) { title = 'Ничья'; sub = 'Последние карты вышли одновременно'; }
   else if (v.fool === v.me) { title = 'Вы остались дураком'; sub = 'В следующий раз повезёт'; }
@@ -2067,7 +2132,8 @@ function showOver(v, fresh) {
   if (fresh && R.overShown !== key) { sfx(v.fool === v.me ? 'lose' : 'win'); }
   R.overShown = key;
   const c = App.ctrl;
-  el.innerHTML = `<div class="endbox"><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
+  el.className = `endov ${kind}${live ? ' live' : ''}`;
+  el.innerHTML = `<div class="endbox"><div class="eo-crest">${crestHTML()}${live && kind === 'win' ? sparks(28) : ''}</div><h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="acts">`
     + (c && c.again ? '<button class="btn" id="eoAgain">Ещё партия</button>' : '<p class="hint">Новую партию начинает хозяин</p>')
     + '<button class="btn sec" id="eoMenu">В меню</button></div></div>';
   el.hidden = false;
