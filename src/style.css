@@ -191,7 +191,14 @@ body[data-felt=h] .tbl { --felt1: #6a5118; --felt2: #1a1206; --trim: #f0c75a; }
   radial-gradient(ellipse at 50% 45%, var(--felt1) 0%, color-mix(in srgb, var(--felt1) 55%, var(--felt2)) 45%, var(--felt2) 100%); }
 .tbl::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-#zones, #cards, #lbl { position: absolute; inset: 0; }
+#glow, #zones, #cards, #lbl { position: absolute; inset: 0; }
+/* чей сейчас ход: спокойное сияние под местом игрока; «Уменьшение движения» — то же, но без перехода */
+#glow { z-index: 1; pointer-events: none; }
+#glow i { position: absolute; opacity: 0; transition: opacity .35s ease; background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--trim) 60%, transparent), color-mix(in srgb, var(--trim) 32%, transparent) 52%, transparent); }
+#glow i.me { background: radial-gradient(ellipse 72% 50% at 22% 50%, color-mix(in srgb, var(--trim) 44%, transparent), color-mix(in srgb, var(--trim) 17%, transparent) 55%, transparent); }
+#glow i.on { opacity: 1; }
+.seat.turn .nm b, .mebar.turn .nm b { color: color-mix(in srgb, var(--trim) 25%, #fff); }
+@media (prefers-reduced-motion: reduce) { #glow i { transition: none; } }
 #cards { z-index: 2; }
 #lbl { z-index: 3; pointer-events: none; }
 #zones { z-index: 1; pointer-events: none; }

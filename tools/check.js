@@ -918,6 +918,30 @@ async function hand() {
     })(),
   ]);
 }
+// контраст надписей с тем, что под ними на самом деле: снимок без текста, худшие точки фона
+async function contrasts(page, sels) {
+  const els = await page.evaluate((sels) => {
+    const l = sels.map((s) => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { c: getComputedStyle(e).color, x: r.left, y: r.top, w: r.width, h: r.height }; });
+    const st = document.createElement('style'); st.id = 'noText'; st.textContent = `${sels.join(',')} { color: transparent !important; text-shadow: none !important; }`; document.head.append(st);
+    return l;
+  }, sels);
+  const png = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ([els, png]) => {
+    document.querySelector('#noText').remove();
+    const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
+    const cv = document.createElement('canvas'), k = im.width / innerWidth; cv.width = im.width; cv.height = im.height;
+    const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const L = (r, g, b) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    // цвет текста бывает и в виде color(srgb …) — переводим через холст
+    const rgb = (c) => { const q = document.createElement('canvas').getContext('2d'); q.fillStyle = c; q.fillRect(0, 0, 1, 1); return [...q.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    return els.map((e) => {
+      const t = L(...rgb(e.c)), d = x.getImageData(e.x * k, e.y * k, e.w * k, e.h * k).data, all = [];
+      for (let i = 0; i < d.length; i += 4) { const b = L(d[i], d[i + 1], d[i + 2]); all.push((Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05)); }
+      all.sort((a, b) => a - b);
+      return +all[Math.floor(all.length * 0.001)].toFixed(2);
+    });
+  }, [els, png]);
+}
 // ---------- вид и звук: полёт карт, конец партии, главное меню, звуки ----------
 async function look() {
   console.log('Полёт карт, конец партии, меню и звуки:');
@@ -998,27 +1022,53 @@ async function look() {
       await sleep(300);
       const gap = await page.evaluate(() => { const a = document.querySelector('.mhead').getBoundingClientRect(), b = document.querySelector('.links').getBoundingClientRect(); return { d: Math.abs(a.top - (innerHeight - b.bottom)), scroll: document.documentElement.scrollHeight - innerHeight, wide: document.documentElement.scrollWidth - innerWidth }; });
       ok(gap.d <= 40 && gap.scroll <= 0 && gap.wide <= 0, `${w}×${h} ${scheme}: меню по центру ${JSON.stringify(gap)}`);
-      const els = await page.evaluate(() => {
-        const l = ['.title', '.lead', '.lnk'].map((s) => { const e = document.querySelector('.menu ' + s), r = e.getBoundingClientRect(); return { s, c: getComputedStyle(e).color, x: r.left, y: r.top, w: r.width, h: r.height }; });
-        document.querySelectorAll('.menu .title, .menu .lead, .menu .lnk').forEach((e) => { e.style.color = 'transparent'; });
-        return l;
-      });
-      const png = (await page.screenshot()).toString('base64');
-      const c = await page.evaluate(async ([els, png]) => {
-        const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
-        const cv = document.createElement('canvas'), k = im.width / innerWidth; cv.width = im.width; cv.height = im.height;
-        const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
-        const L = (r, g, b) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-        return els.map((e) => {
-          const t = L(...e.c.match(/[\d.]+/g).slice(0, 3).map(Number)), d = x.getImageData(e.x * k, e.y * k, e.w * k, e.h * k).data, all = [];
-          for (let i = 0; i < d.length; i += 4) { const b = L(d[i], d[i + 1], d[i + 2]); all.push((Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05)); }
-          all.sort((a, b) => a - b);
-          return +all[Math.floor(all.length * 0.001)].toFixed(2);
-        });
-      }, [els, png]);
+      const c = await contrasts(page, ['.menu .title', '.menu .lead', '.menu .lnk']);
       ok(c[0] >= 3 && c[1] >= 4.5 && c[2] >= 4.5, `${w}×${h} ${scheme}: контраст названия ${c[0]}, подписи ${c[1]}, ссылок ${c[2]}`);
       await ctx.close();
     })),
+    // чей ход: сияние под местом того, кого ждут, и под моей строкой; карт не касается
+    (async () => {
+      const { ctx, page, errs } = await open(393, 852, { scheme: 'dark' });
+      await unlock(page);
+      await newSolo(page, 3, 36);
+      const lit = () => page.evaluate(() => { const on = [...document.querySelectorAll('#glow i')].filter((i) => +getComputedStyle(i).opacity > 0.95).map((i) => +i.dataset.p); return { on: on.sort().join(','), me: document.querySelector('#meBar').classList.contains('turn'), seats: [...document.querySelectorAll('.seat.turn')].map((s) => s.dataset.p).join(','), run: document.getAnimations().length }; });
+      const bad = [];
+      const say = async (nm, o, want) => {
+        await setTable(page, o);
+        await sleep(700);
+        const r = await lit(), seats = want.filter((p) => p).join(',');
+        if (r.on !== want.join(',') || r.me !== want.includes(0) || r.seats !== seats || r.run) bad.push(`${nm}: ${JSON.stringify(r)}`);
+      };
+      await say('отбиваюсь я', { n: 6, open: 1, att: 3, def: 0 }, [0]);
+      await say('отбивается соперник', { n: 6, open: 1, pairs: 1, att: 1, def: 2 }, [2]);
+      await say('«Беру» у соперника', { n: 6, open: 1, att: 0, def: 1, say: 'take' }, [1]);
+      await say('всё покрыто, ходил соперник', { n: 6, pairs: 2, att: 3, def: 0 }, [3]);
+      await say('всё покрыто, ходил я', { n: 6, pairs: 2, att: 0, def: 1 }, [0]);
+      await say('стол пуст, хожу я', { n: 6, att: 0, def: 1, dry: 1 }, [0]);
+      ok(!bad.length, `подсвечен тот, кого ждут, — и только он; ничего не мигает ${bad.join('; ')}`);
+      // не подсказка: чужая очередь или моя — карты на столе и в руке выглядят одинаково
+      const looks = () => page.evaluate(() => [...document.querySelectorAll('#cards .cd')].filter((e) => e.dataset.k.length < 4 && !/^(o|d)/.test(e.dataset.k)).map((e) => { const c = getComputedStyle(e), i = getComputedStyle(e.querySelector('.f')); return [e.dataset.k, e.className, c.opacity, c.filter, i.boxShadow, i.filter].join('|'); }).sort().join('\n'));
+      await setTable(page, { n: 6, open: 1, att: 3, def: 0 }); await sleep(500);
+      const a = await looks();
+      await page.evaluate(() => { App.ctrl.G.def = 2; App.ctrl.G.att = 1; App.update(); }); await sleep(500);
+      ok(a.split('\n').length >= 7 && a === await looks(), 'ход мой или чужой — карты выглядят одинаково, подсказок нет');
+      const low = [];
+      for (const f of ['gold', 'g', 's', 'r', 'h']) {
+        await page.evaluate((x) => { document.body.dataset.felt = x; }, f);
+        await setTable(page, { n: 6, open: 1, att: 3, def: 0 }); await sleep(450);
+        const me = await contrasts(page, ['.mebar .nm b']);
+        await setTable(page, { n: 6, open: 1, att: 1, def: 2 }); await sleep(450);
+        const op = await contrasts(page, ['.seat.turn .nm b']);
+        if (me[0] < 4.5 || op[0] < 4.5) low.push(`${f} ${me} ${op}`);
+      }
+      ok(!low.length, `имя того, чей ход, читается на всех пяти столах ${low.join('; ')}`);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await setTable(page, { n: 6, open: 1, att: 3, def: 0 });
+      const q = await page.evaluate(() => { App.ctrl.G.def = 1; App.update(); const g = [...document.querySelectorAll('#glow i.on')]; return g.length === 1 && g[0].dataset.p === '1' && getComputedStyle(g[0]).opacity === '1'; });
+      ok(q, '«Уменьшение движения»: подсветка есть и переходит сразу');
+      ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+      await ctx.close();
+    })(),
     // звуки: рендерим в память и смотрим на волну
     (async () => {
       const { ctx, page } = await open(393, 852);

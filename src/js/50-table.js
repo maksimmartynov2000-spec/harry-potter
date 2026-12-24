@@ -352,10 +352,12 @@ function seatTag(v, p) {
 function labels(v, G) {
   const seats = $('#lblS'), bar = $('#meBar');
   if (!seats) return;
+  const turn = awaited(v);
+  glow(v, G, turn);
   let h = '';
   for (const p of others(v)) {
     const st = G.seats[p], P = v.players[p];
-    h += `<button type="button" class="seat" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
+    h += `<button type="button" class="seat${turn.includes(p) ? ' turn' : ''}" data-p="${p}" style="left:${st.x}px;top:${st.y}px;width:${st.w}px;height:${st.h}px">`
       + `<span class="nm"><b>${esc(P.name)}</b></span>`
       + `<span class="row" style="top:${G.nameH + st.ow * AR * 0.5}px"><span class="cnt">${P.n}</span>${seatTag(v, p)}</span>`
       + '</button>';
@@ -371,12 +373,22 @@ function labels(v, G) {
   $('#tbl').style.setProperty('--ui', G.ui.toFixed(3));
   putHTML(seats, h);
   Object.assign(bar.style, { left: G.bar.x + 'px', top: G.bar.y + 'px', width: G.bar.w + 'px', height: G.bar.h + 'px' });
+  bar.classList.toggle('turn', turn.includes(v.me));
   putHTML($('#meNm'), `<b>${esc(me.name)}</b>${seatTag(v, v.me)}`);
   if (putHTML($('#meBtn'), `${canSay ? '<button type="button" class="btn sm" id="gTake">Беру</button>' : ''}${canDone ? '<button type="button" class="btn sm" id="gDone">Забирай</button>' : ''}`)) {
     const tk = $('#gTake'), dn = $('#gDone');
     if (tk) tk.onclick = () => doAct({ t: 'say', s: 'take' });
     if (dn) dn.onclick = () => doAct({ t: 'say', s: 'done' });
   }
+}
+
+// чей ход: мягкое сияние на сукне под местом игрока или под моей строкой. Пятна стоят на местах, меняется только прозрачность:
+// не мигает, а переходит от одного к другому
+function glow(v, G, turn) {
+  const el = $('#glow'), box = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  putHTML(el, others(v).map((p) => { const st = G.seats[p], w = Math.min(st.w * 1.3, st.ow * 5), e = st.h * 0.3; return `<i data-p="${p}" style="${box(st.cx - w / 2, st.y - e, w, st.h + 2 * e)}"></i>`; }).join('')
+    + `<i class="me" data-p="${v.me}" style="${box(0, G.bar.y - 18, G.W, G.bar.h + 36)}"></i>`);
+  for (const i of el.children) i.classList.toggle('on', turn.includes(+i.dataset.p));
 }
 
 // зоны для перетаскивания — подсветка
@@ -392,7 +404,7 @@ function zones(G) {
 // ---------- экран партии ----------
 function gameShell() {
   show('game', `<div class="tbl" id="tbl">
-    <div id="zones"></div><div id="cards"></div><div id="lbl"><div id="lblS"></div><div class="mebar" id="meBar"><span class="nm" id="meNm"></span><span class="mb" id="meBtn"></span></div></div>
+    <div id="glow" aria-hidden="true"></div><div id="zones"></div><div id="cards"></div><div id="lbl"><div id="lblS"></div><div class="mebar" id="meBar"><span class="nm" id="meNm"></span><span class="mb" id="meBtn"></span></div></div>
     <button type="button" class="gmenu" id="gMenu" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="pop" id="pop" hidden></div><div class="banner" id="banner" hidden></div><div class="endov" id="endov" hidden></div>
   </div>`);
