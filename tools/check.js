@@ -1,12 +1,15 @@
 // Проверка приложения в браузере (Playwright): колода по вопросам, вид на всех устройствах, партия касаниями и перетаскиванием,
 // неправильный ход не проходит, партия целиком, сеть (хозяин и гость, сообщения передаёт сама проверка вместо брокеров),
-// Wi‑Fi (настоящий WebRTC между двумя страницами, коды текстом, ключ колоды — по этому соединению), самообновление, без интернета.
+// Wi‑Fi (настоящий WebRTC между двумя страницами, коды текстом, ключ колоды — по этому соединению), номер версии, старые сохранения
+// (tools/saves.json), обновление в фоне, переход с версии 11, без интернета.
 // Колода в проверке — учебная (.work/testdeck), настоящая не нужна. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js          — всё (около 3 минут)
 //         node tools/check.js quick    — только iPhone 15 и iPad Pro 11, без партии целиком
+//         node tools/check.js only=update,old — только эти части (имена — в конце файла); части можно запускать одновременно
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { serve, unlock, magicGone, ROOT, WORK, TEST_A } = require('../tests/site');
 
 const QUICK = process.argv.includes('quick');
@@ -14,7 +17,12 @@ const OUT = path.join(WORK, 'check');
 fs.mkdirSync(OUT, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 let BUILD = '2026-01-01·aaaaaaaa', VER = '';   // VER пустой — номер версии как в сборке
-const html = () => { const s = SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + BUILD); return VER ? s.replace(/(name="app-version" content=")[^"]*/, '$1' + VER) : s; };
+const SWSRC = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const RX_BUILD = /^(const BUILD = ')([^']*)/m;
+let OLD = null;   // { html, sw } — отдавать сайт прежней версии как есть
+const sw = () => (OLD ? OLD.sw : SWSRC.replace(RX_BUILD, (_, a) => a + (SWBUILD || BUILD)));
+let SWBUILD = '';   // метка в sw.js, если она должна отличаться от метки страницы
+const html = () => { if (OLD) return OLD.html; const s = SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + BUILD); return VER ? s.replace(/(name="app-version" content=")[^"]*/, '$1' + VER) : s; };
 
 let fails = 0;
 const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); if (!cond) fails++; };
@@ -645,61 +653,197 @@ async function takeDone() {
   await ctx.close();
 }
 
-// ---------- самообновление и без интернета ----------
+// ---------- файлы сайта и номер версии ----------
+const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }).trimEnd(); } catch (e) { return null; } };
+function files() {
+  console.log('Файлы и номер версии:');
+  const list = [...SWSRC.match(/^const FILES = \[([\s\S]*?)\];$/m)[1].matchAll(/'(.+?)'/g)].map((m) => m[1]);
+  // колода лежит в своей копии (DECK в sw.js), остальное сайту не нужно
+  const notSite = [/^sw\.js$/, /^(tools|tests|src|deck)\//, /(^|\/)\./, /\.md$/i];
+  const repo = git('ls-files', '-co', '--exclude-standard').split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f)) && !notSite.some((r) => r.test(f))).map((f) => (f === 'index.html' ? './' : f));
+  ok(repo.slice().sort().join() === list.slice().sort().join(), 'все файлы сайта — в списке FILES в sw.js, лишних нет');
+  const mark = (SRC.match(/name="app-build" content="([^"]*)/) || [])[1];
+  ok(mark && mark === SWSRC.match(RX_BUILD)[2], `метка в index.html и sw.js одна и та же (${mark})`);
+  const verOf = (s) => ((s || '').match(/name="app-version" content="([^"]*)/) || [])[1];
+  const v = verOf(SRC), main = verOf(git('show', 'origin/main:index.html'));
+  ok(/^[1-9]\d*$/.test(v), `номер версии — целое число (${v})`);
+  if (main && git('diff', '--name-only', 'origin/main', '--', 'index.html', 'sw.js', 'deck')) ok(+v === +main + 1, `номер на 1 больше, чем в main (${main} → ${v})`);
+}
+
+// ---------- старые сохранения ----------
+async function saves() {
+  console.log('Старые сохранения:');
+  for (const s of JSON.parse(fs.readFileSync(path.join(__dirname, 'saves.json'), 'utf8'))) {
+    const { ctx, page, errs } = await open(393, 852);
+    await unlock(page);
+    await page.evaluate((d) => { for (const k in d) localStorage.setItem('hpd:' + k, JSON.stringify(d[k])); }, s['данные']);
+    await page.reload();
+    await page.waitForSelector('#mCont');
+    await magicGone(page);
+    ok(await page.evaluate((d) => JSON.stringify(SET) === JSON.stringify(d.settings) && document.body.dataset.felt === d.settings.felt, s['данные']), s['что'] + ' — настройки прежние');
+    await page.click('#mCont');
+    ok(await page.evaluate((d) => App.screen === 'game' && App.ctrl.G.seed === d.solo.seed && App.ctrl.G.players[0].hand.join() === d.solo.players[0].hand.join(), s['данные']) && await page.evaluate(intact), s['что'] + ' — партия продолжается');
+    ok(!errs.length, `без ошибок JS ${errs.join('; ')}`);
+    await ctx.close();
+  }
+}
+
+// ---------- обновление в фоне и без интернета ----------
+const V = (n) => `2026-01-0${n}·${String(n).repeat(8)}`;
+const till = (page, key, v, ms) => until(page, ([k, x]) => window.__upd && window.__upd[k] === x, [key, v], ms || 10000);
+const vis = async (page, state) => {
+  await page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { get: () => s, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, state).catch(() => { /* страница уже ушла на новую версию */ });
+  await sleep(900);
+};
+const same = (page) => page.evaluate(() => window.__same === true).catch(() => false);
+const mark = (page) => page.evaluate(() => { window.__same = true; });   // пропадёт, если страница перезагрузится
+const realErrs = (errs) => errs.filter((e) => !/net::|Failed to fetch|NetworkError/.test(e));
+// замечает заставку, даже если она мелькнула
+const watchMagic = (ctx) => ctx.addInitScript(() => { window.__magic = false; new MutationObserver(() => { if (document.querySelector('.magic')) window.__magic = true; }).observe(document, { childList: true, subtree: true }); });
+
 async function selfUpdate() {
-  console.log('Самообновление и работа без интернета:');
-  BUILD = '2026-01-01·aaaaaaaa'; VER = '';
-  const { ctx, page, errs } = await open(393, 852, { sw: true });
+  console.log('Обновление в фоне:');
+  let n = 1;
+  BUILD = V(n); VER = '';
+  const { ctx, page, errs } = await open(393, 700, { sw: true });
+  await watchMagic(ctx);
   await unlock(page);
-  await sleep(1800);
-  ok(await page.evaluate(() => window.__upd.on && window.__upd.found === null), 'та же сборка — ничего не происходит');
+  await until(page, () => navigator.serviceWorker.controller);
   const v0 = +(await page.evaluate(() => window.__upd.ver));
-  ok(v0 >= 1 && Number.isInteger(v0), `номер версии — целое число (${v0})`);
   await page.evaluate(() => showSettings(showMenu));
-  ok(await page.textContent('#stVer') === 'Версия ' + v0, `в настройках — «Версия ${v0}»`);
-  await page.evaluate(() => showMenu());
-  BUILD = '2026-01-02·bbbbbbbb'; VER = String(v0 + 1);
-  // обычная загрузка — 30 с: после автообновления её быть не должно
+  ok(await page.textContent('#stVer') === 'Версия ' + v0, `в настройках — «Версия ${v0}», без даты`);
+  await page.click('#stUpd');
+  ok(await until(page, () => /последняя версия/.test($('#toast').textContent)), '«Проверить обновление» — это последняя версия');
+  await mark(page);
+  await vis(page, 'hidden'); await vis(page, 'visible');
+  ok(await same(page) && await page.evaluate(() => window.__upd.on && !window.__upd.found), 'та же версия — свернули и вернулись, ничего не происходит');
+  await page.evaluate(() => { showMenu(); $('#toast').hidden = true; });
+
+  const next = async () => { n++; BUILD = V(n); VER = String(v0 + n - 1); await mark(page); await page.evaluate(() => window.__upd.check()); return till(page, 'found', V(n)); };
+  // обычная загрузка — 30 с: после обновления её быть не должно
   await page.evaluate(() => localStorage.setItem('hpd:magicms', '30000'));
-  await page.evaluate(() => window.__upd.check());
-  ok(await until(page, () => window.__upd && window.__upd.build === '2026-01-02·bbbbbbbb' && App.screen === 'menu', null, 10000), 'новая сборка, в меню — обновилось само');
-  ok(await until(page, () => !document.querySelector('.magic'), null, 5000), 'после автообновления — короткая загрузка, без длинной заставки');
-  await page.evaluate(() => localStorage.setItem('hpd:magicms', '1500'));
-  ok(await page.evaluate(() => window.__upd.ver) === String(v0 + 1), `номер версии после обновления — ${v0 + 1}`);
+  const deckHits = () => S.hits.filter((u) => /\.bin$/.test(u)).length;
+  const dh = deckHits();
+  const screens = [
+    ['menu', 'showMenu()', 0], ['settings', 'showSettings(showMenu)', 0], ['rules', 'showRules(showMenu)', 500],
+    ['deck', 'showDeck(showMenu)', 700], ['new', 'showNewSolo()', 0], ['netmenu', "netMenu('mqtt'); $('#nCode').value = 'ABC'", 0],
+  ];
+  for (const [scr, js, y] of screens) {
+    await page.evaluate(({ js, y }) => { (0, eval)(js); window.scrollTo(0, y); }, { js, y });
+    await sleep(300);
+    const got = await next();
+    await sleep(300);
+    const calm = await same(page) && await page.evaluate((s) => App.screen === s && !document.querySelector('#updbar') && $('#toast').hidden, scr);
+    await vis(page, 'hidden');
+    const back = await till(page, 'build', V(n)) && await until(page, () => !window.__upd.busy());
+    await sleep(200);
+    const st = await page.evaluate(() => ({ scr: App.screen, y: Math.round(scrollY), magic: window.__magic, upd: window.appUpdated, url: location.search, toast: $('#toast').hidden, code: $('#nCode') ? $('#nCode').value : null, imgs: document.querySelectorAll('.dk-card img').length, inert: $('#app').inert }));
+    ok(got && calm, `${scr}: новая версия скачалась, на экране ничего не изменилось`);
+    ok(back && st.scr === scr && st.y === y && !st.magic && st.upd && !st.url && st.toast && !st.inert && (scr !== 'deck' || st.imgs > 36) && (scr !== 'netmenu' || st.code === 'ABC'), `${scr}: свернули — обновилось, тот же экран и прокрутка, без заставки ${JSON.stringify(st)}`);
+    if (scr === 'deck') await shot(page, 'update-deck');
+  }
+  ok(deckHits() === dh, 'колода при обновлении не перекачивалась');
+  ok(await page.evaluate(() => window.__upd.ver) === String(v0 + n - 1), `номер версии после обновлений — ${v0 + n - 1}`);
+
+  // партия: обновление ждёт
+  await page.evaluate(() => showMenu());
   await newSolo(page, 1, 36);
   await page.evaluate(() => { clearInterval(App.ctrl.loop); doAct({ t: 'draw' }); });
   const hand = await page.evaluate(() => App.ctrl.G.players[0].hand.join());
-  BUILD = '2026-01-03·cccccccc'; VER = String(v0 + 2);
-  await page.evaluate(() => window.__upd.check());
-  await sleep(700);
-  ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'идёт партия — не перезагрузилось');
-  ok(await page.isVisible('#updbar') && (await page.textContent('#updbar b')) === 'Вышла версия\u00a0' + (v0 + 2), 'плашка «Обновить» с номером версии');
-  await shot(page, 'updbar');
-  await page.click('#updbar [data-upd="go"]');
-  ok(await until(page, (h) => window.__upd && window.__upd.build === '2026-01-03·cccccccc' && App.screen === 'game' && App.ctrl.G.players[0].hand.join() === h, hand, 12000), '«Обновить» — обновилось, партия на месте');
+  await next();
+  await vis(page, 'hidden'); await vis(page, 'visible');
+  ok(await same(page) && !(await page.$('#updbar')) && await page.evaluate(() => App.screen === 'game'), 'идёт партия — свернули и вернулись: не обновляется, плашки нет');
+  await page.evaluate(() => showRules(() => App.update()));
+  await vis(page, 'hidden'); await vis(page, 'visible');
+  ok(await same(page), 'правила, открытые из партии, — тоже ждёт');
+  await page.evaluate(() => { showMenu(); viewCards(deckList(), 0); });
+  await vis(page, 'hidden'); await vis(page, 'visible');
+  ok(await same(page), 'карта на весь экран — ждёт');
+  await page.evaluate(() => closeSheet());
+  await sleep(400);
+  ok(await same(page), 'вышли в меню — на глазах не перезагружается');
+  await vis(page, 'hidden');
+  ok(await till(page, 'build', V(n)) && await until(page, () => App.screen === 'menu' && !window.__upd.busy()), 'свернули в меню — обновилось');
+  await page.click('#mCont');
+  ok(await page.evaluate((h) => App.screen === 'game' && App.ctrl.G.players[0].hand.join() === h, hand), 'партия на месте');
+
+  // закрыли посреди партии и открыли заново: новая версия, обычный запуск с заставкой
+  await next();
+  await page.evaluate(() => localStorage.setItem('hpd:magicms', '1500'));
+  await page.goto('about:blank'); await page.goto(S.url);
+  ok(await till(page, 'build', V(n)) && await page.evaluate(() => !window.appUpdated) && await until(page, () => window.__magic), 'закрыли и открыли заново — сразу новая версия, обычный запуск с заставкой');
+  await magicGone(page);
+
+  // sw.js уже новый, а страницу сервер отдаёт прежнюю
+  await mark(page);
+  SWBUILD = V(9);
+  await page.evaluate(() => window.__upd.check()); await sleep(1200);
+  await vis(page, 'hidden'); await vis(page, 'visible');
+  ok(await same(page) && !(await page.evaluate(() => window.__upd.found)), 'метки не совпали — работает прежняя версия');
+  SWBUILD = '';
+
   // без интернета
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await sleep(1500);
   await ctx.setOffline(true);
   await page.reload().catch(() => {});
-  ok(await until(page, () => App.screen === 'menu' && DECK.ready, null, 15000), 'без интернета — открылось из копии, колода на месте');
-  ok(!errs.filter((e) => !/net::|Failed to fetch|NetworkError/.test(e)).length, `без ошибок JS ${errs.join('; ')}`);
+  ok(await until(page, () => App.screen === 'menu' && DECK.ready, null, 15000), 'без интернета — открылось с устройства, колода на месте');
+  ok(!realErrs(errs).length, `без ошибок JS ${errs.join('; ')}`);
   await ctx.close();
 }
 
+// ---------- переход с версии 11 (прежнее самообновление: ?upd=, ?v=, копия hpd-v1) ----------
+async function fromOld() {
+  const REV = '8ecbc83';
+  const h = git('show', REV + ':index.html'), s = git('show', REV + ':sw.js');
+  console.log('Переход с версии 11:');
+  if (!h || !s) { console.log('  – версии 11 нет в истории git — пропускаем'); return; }
+  for (const mode of ['menu', 'game', 'closed']) {
+    OLD = { html: h, sw: s }; BUILD = V(1); VER = '';
+    const { ctx, page, errs } = await open(393, 852, { sw: true });
+    await watchMagic(ctx);
+    await unlock(page);
+    await until(page, () => navigator.serviceWorker.controller);
+    await page.evaluate(() => deckBig());
+    await sleep(300);
+    await page.evaluate(() => fetch('deck/m.bin').then((r) => r.arrayBuffer()));   // колода точно в копии
+    const key = await page.evaluate(() => localStorage.getItem('hpd:dk'));
+    let hand = '';
+    if (mode !== 'menu') {
+      await newSolo(page, 1, 36);
+      hand = await page.evaluate(() => { clearInterval(App.ctrl.loop); doAct({ t: 'draw' }); return App.ctrl.G.players[0].hand.join(); });
+    }
+    const dh = S.hits.filter((u) => /\.bin$/.test(u)).length;
+    OLD = null;
+    if (mode === 'closed') {
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())); await sleep(1500);
+      await page.goto('about:blank'); await page.goto(S.url);
+      ok(await till(page, 'build', V(1)) && await until(page, () => App.screen === 'menu' && !!$('#mCont'), null, 15000), 'закрыли посреди партии и открыли — версия 12, партия ждёт в меню');
+      await magicGone(page);
+      await page.click('#mCont');
+    } else {
+      await page.evaluate(() => window.__upd.check());
+      if (mode === 'game') await page.click('#updbar [data-upd="go"]');
+      ok(await till(page, 'build', V(1)) && await until(page, () => DECK.ready && App.screen !== ''), `${mode}: перешла на версию 12`);
+      await sleep(300);
+      ok(await page.evaluate((m) => App.screen === m && !window.__magic && !location.search, mode), `${mode}: тот же экран, без заставки`);
+    }
+    if (hand) ok(await page.evaluate((x) => App.screen === 'game' && App.ctrl.G.players[0].hand.join() === x, hand), 'карты на руке те же');
+    await sleep(1500);
+    const cs = await page.evaluate(async () => { const o = {}; for (const k of await caches.keys()) o[k] = (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname).sort(); return o; });
+    ok(Object.keys(cs).sort().join() === ['app:/:' + V(1), 'hpd-v1'].join() && cs['hpd-v1'].join() === '/deck/key.json,/deck/l.bin,/deck/m.bin', `колода осталась в своей копии, остальное прежнее убрано ${JSON.stringify(cs['hpd-v1'])}`);
+    ok(S.hits.filter((u) => /\.bin$/.test(u)).length === dh && await page.evaluate(() => localStorage.getItem('hpd:dk')) === key, 'колода не перекачивалась, ключ прежний');
+    ok(!realErrs(errs).length, `без ошибок JS ${errs.join('; ')}`);
+    await ctx.close();
+  }
+}
+
 (async () => {
-  S = await serve({ html });
+  S = await serve({ html, sw });
   browser = await chromium.launch();
   try {
-    await lockTest();
-    await views();
-    await viewer();
-    await play();
-    await takeDone();
-    if (!QUICK) await wholeGame();
-    await net();
-    await wifi();
-    await selfUpdate();
+    const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
+    const parts = { files, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
+    for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }
   await browser.close();
   S.close();
