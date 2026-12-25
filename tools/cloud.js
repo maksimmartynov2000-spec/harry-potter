@@ -43,12 +43,14 @@ module.exports = async function cloudTest(H) {
   const draw = (d, n) => ev(d, (n) => { for (let i = 0; i < (n || 1); i++) App.ctrl.act({ t: 'draw' }); }, n);
   const cont = (d) => ev(d, () => { resumeSolo(); clearInterval(App.ctrl.loop); });
   const menu = (d) => ev(d, () => showMenu());
-  const hide = async (d) => { await ev(d, () => { window.__hide(true); }); await until(d.page, () => cloud.state[1] !== 'wait' || cloud.state[0] !== 'go', null, 3000); await sleep(60); };
+  const hide = async (d) => { await ev(d, () => { window.__hide(true); }); await until(d.page, () => cloud.state[1] !== 'wait' || cloud.state[0] !== 'go', null, 10000); await sleep(60); };
   const back = async (d) => { await ev(d, async () => { window.__skip(61000); window.__hide(false); await cloud.sync({ read: 1 }); }); await sleep(120); };
   const has = (d) => ev(d, () => { const G = soloLive(); return G ? G.seed + ':' + G.players[0].hand.length : ''; });
-  const over = (d) => until(d.page, () => !!$('#coMenu') && sheetOpen(), null, 3000);
+  const over = (d) => until(d.page, () => !!$('#coMenu') && sheetOpen(), null, 10000);
+  // экран замер: окно выехало, переходы кончились (на загруженном компьютере это дольше, чем 0,2 с)
+  const rest = async (d) => { await until(d.page, () => !document.getAnimations().length, null, 10000); await sleep(40); };
   const btn = (d) => ev(d, () => !!$('#mCont'));
-  const asked = (d) => until(d.page, () => !!$('#caHere') && sheetOpen(), null, 2500);
+  const asked = (d) => until(d.page, () => !!$('#caHere') && sheetOpen(), null, 10000);
   const quiet = async (d) => { await sleep(700); return ev(d, () => !$('#caHere')); };
   // доиграть по правилам: у меня одна карта, соперник её берёт
   const finish = (d) => ev(d, () => {
@@ -107,8 +109,8 @@ module.exports = async function cloudTest(H) {
       ok(await until(b.page, () => $('.cl-st')) && await until(b.page, () => /ждёт в меню/.test($('#toast').textContent)), 'второе устройство вошло — партия ждёт в меню');
       await b.page.click('#sheet [data-close]'); await b.page.click('[data-back]');
       ok(await btn(b) && await has(b) === seed + ':2', 'в меню — «Продолжить партию», та же партия');
-      await b.page.click('#mCont');
-      const [ga, gb] = [await ev(a, () => soloLive()), await ev(b, () => { clearInterval(App.ctrl.loop); return App.ctrl.G; })];
+      // нажать и остановить ботов — в одном шаге страницы: первый их ход уже через 0,11 с, и партия была бы не «один в один»
+      const [ga, gb] = [await ev(a, () => soloLive()), await ev(b, () => { $('#mCont').click(); clearInterval(App.ctrl.loop); return clone(App.ctrl.G); })];
       ok(gb.players[0].name === NAMES[1] && ga.players[0].name === NAMES[0], 'имя на втором устройстве — тамошнее');
       ok(['seed', 'rs', 'deck', 'trump', 'order', 'evn'].every((k) => JSON.stringify(ga[k]) === JSON.stringify(gb[k])) && gb.players.every((p, i) => p.hand.join() === ga.players[i].hand.join() && (!i || p.name === ga.players[i].name)), 'карты, колода, боты — один в один');
       ok(await ev(b, H.intact), 'карты целы');
@@ -297,7 +299,7 @@ module.exports = async function cloudTest(H) {
       const s1 = await stale(2); await finish(a); await hide(a); await ev(b, () => window.__hide(true)); await ev(b, () => { window.__skip(61000); });
       S.delay = 700; await ev(b, () => { window.__hide(false); }); await draw(b, 1); ok(await still(b, s1, 3), 'вернулся и сходил, пока облако не ответило, — ход прошёл');
       ok(await over(b), 'облако ответило — «Партия уже закончена»'); S.delay = 0;
-      ok(await ev(b, () => /Её доиграли или начали новую на другом устройстве/.test($('#sheet').textContent) && !$('#coNew') && $('#coMenu').textContent === 'В меню'), 'новой партии нет — кнопка одна, «В меню»'); await sleep(260); await shot(b.page, 'cloud-over');
+      ok(await ev(b, () => /Её доиграли или начали новую на другом устройстве/.test($('#sheet').textContent) && !$('#coNew') && $('#coMenu').textContent === 'В меню'), 'новой партии нет — кнопка одна, «В меню»'); await rest(b); await shot(b.page, 'cloud-over');
       const rev = S.db[key()].rev, no = await ev(b, () => { const r = App.ctrl.act({ t: 'draw' }); return !r.ok && r.why; }); ok(no === 'Партия уже закончена' && await still(b, s1, 3), 'до ответа ход не принимается');
       const evn = await ev(b, () => { App.ctrl.loop = botLoop(App.ctrl, () => App.ctrl.save()); return App.ctrl.G.evn; }); await sleep(1800); ok(await ev(b, (n) => App.ctrl.G.evn === n, evn), 'боты тоже ждут');
       await b.page.keyboard.press('Escape'); await sleep(100); ok(await over(b), 'Esc — окно появится снова'); await hide(b); await back(b);
@@ -305,7 +307,7 @@ module.exports = async function cloudTest(H) {
       await ev(b, () => window.__skip(61000)); await hide(b); await back(b); await back(a); ok(rec(S).g === null && !(await has(a)), 'и нигде не воскресла');
       // доиграли и уже играют новую
       const s2 = await stale(1); await finish(a); const s3 = await start(a, 4); await hide(a); await back(b); ok(await over(b) && await ev(b, () => !!$('#coNew')), 'на другом уже новая партия — есть «Продолжить новую»');
-      await sleep(260); await shot(b.page, 'cloud-over-new'); await b.page.click('#coNew'); ok(await until(b.page, (s) => App.screen === 'game' && !sheetOpen() && App.ctrl.G.seed === s, s3) && await still(b, s3, 4) && await ev(b, H.intact) && await ev(b, () => App.ctrl.G.players[0].name === 'Гермиона' && App.ctrl.act({ t: 'draw' }).ok), 'продолжается новая, ходы принимаются');
+      await rest(b); await shot(b.page, 'cloud-over-new'); await b.page.click('#coNew'); ok(await until(b.page, (s) => App.screen === 'game' && !sheetOpen() && App.ctrl.G.seed === s, s3) && await still(b, s3, 4) && await ev(b, H.intact) && await ev(b, () => App.ctrl.G.players[0].name === 'Гермиона' && App.ctrl.act({ t: 'draw' }).ok), 'продолжается новая, ходы принимаются');
       await ev(b, () => { clearInterval(App.ctrl.loop); window.__skip(61000); }); await hide(b); ok(rec(S).g.seed === s3 && rec(S).g.players[0].hand.length === 5 && rec(S).x[s2] > 0, 'и уходит в облако');
       // начали новую, не доиграв; «В меню» — там она
       await back(a); if (await asked(a)) await a.page.click('#caCloud'); await ev(b, () => { window.__hide(false); }); const s4 = await start(a, 2); await hide(a); await back(b); ok(await over(b), 'бросили ради новой — то же окно'); await b.page.click('#coMenu'); ok(await btn(b) && await has(b) === s4 + ':2', '«В меню» — «Продолжить партию» ведёт в новую');
@@ -342,8 +344,8 @@ module.exports = async function cloudTest(H) {
       await Promise.all([0, 1, 2].map(async () => {
         while (sizes.length) {
           const [nm, w, h, scheme] = sizes.shift(), T = srv(); Object.assign(T.db, JSON.parse(JSON.stringify(S.db)));   // свой сервер с той же записью: экраны друг другу не мешают
-          const d = await dev(T, { size: [w, h], scheme }), bad = [], full = async (t) => { await sleep(260); bad.push(...await look(d), ...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-${t}`); };
-          await start(d, 3); await menu(d); await d.page.click('#mSet'); await d.page.locator('#stCloud').scrollIntoViewIfNeeded(); bad.push(...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-row`);
+          const d = await dev(T, { size: [w, h], scheme }), bad = [], full = async (t) => { await rest(d); bad.push(...await look(d), ...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-${t}`); };
+          await start(d, 3); await menu(d); await d.page.click('#mSet'); await d.page.locator('#stCloud').scrollIntoViewIfNeeded(); await rest(d); bad.push(...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-row`);
           await d.page.click('#stCloud'); await full('form'); await d.page.fill('.cl-in', A); await d.page.click('.cl-f .btn'); if (!(await asked(d))) bad.push('не спросил'); await full('ask'); await d.page.click('#caCloud');
           await cont(d); const D = rec(T), was = await ev(d, () => App.ctrl.G.seed); put(T, { v: 1, g: Object.assign({}, D.g, { seed: 77 }), x: { [was]: 1 }, y: {} }); await back(d); if (!(await over(d)) || !(await ev(d, () => !!$('#coNew')))) bad.push('не сказал, что закончена'); await full('over'); await d.page.click('#coMenu'); await d.page.click('#mSet');
           await ev(d, () => clWindow()); await full('on'); await d.page.click('[data-cl="code"]'); await full('code'); await d.page.click('[data-cl="out"]'); await full('out'); await ev(d, () => closeSheet());
