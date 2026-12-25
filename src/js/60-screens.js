@@ -5,8 +5,8 @@ const LVL_CHOICE = [1, 2, 3, 4, 5].map((l) => [l, BOT_LVL[l].name]);
 function showMenu() {
   if (App.ctrl && App.ctrl.leave) App.ctrl.leave();
   App.ctrl = null;
-  const solo = store.get('solo', null), net = store.get('net', null);
-  const canSolo = gameOk(solo) && solo.phase !== 'over';
+  clSettle();
+  const canSolo = !!soloLive(), net = store.get('net', null);
   const el = show('menu', `<div class="page menu"><div class="wrap">
     <div class="mhead"><div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
@@ -32,6 +32,7 @@ function showMenu() {
 }
 
 function showNewSolo() {
+  const known = soloLive();   // эту партию согласились бросить; пока выбирали, из облака могла прийти другая
   const el = show('new', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>С ботами</h1></div>
     <div class="panel">
@@ -47,7 +48,11 @@ function showNewSolo() {
   bindSeg('nsOpp', (x) => { SET.opp = +x; saveSettings(); });
   bindSeg('nsLvl', (x) => { SET.lvl = +x; saveSettings(); lvlText(); });
   bindSeg('nsSize', (x) => { SET.size = +x; saveSettings(); });
-  $('#nsGo').onclick = startSolo;
+  $('#nsGo').onclick = () => {
+    const now = soloLive();
+    if (now && !(known && known.seed === now.seed)) confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', startSolo);
+    else startSolo();
+  };
 }
 const LVL_TEXT = {
   1: 'Ходит почти наугад.',
@@ -106,11 +111,13 @@ function showSettings(back) {
   const el = show('settings', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>Настройки</h1></div>
     <div class="panel">${settingsHTML()}</div>
+    ${store.get('dk', '') ? clRowHTML() : ''}
     <div class="panel small"><p class="hint" id="stVer">Версия ${esc(window.__VER || '—')}</p><button class="btn sec" id="stUpd">Проверить обновление</button></div>
     <p class="hint center">Личный фанатский проект, некоммерческий.</p>
   </div></div>`);
   onBack(el, back);
   bindSettings();
+  if ($('#stCloud')) { clRow(); $('#stCloud').onclick = clWindow; }
   $('#stUpd').onclick = () => window.__upd && window.__upd.manual();
 }
 

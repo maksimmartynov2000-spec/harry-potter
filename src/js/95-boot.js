@@ -120,6 +120,8 @@
     hold(false);
   }
 
+  cloud.start();   // введён личный код — прочитать облако и отправить, что не ушло; без кода в сеть не ходит
+
   document.body.dataset.felt = SET.felt;
   const back = sess.get('back') || {};
   let game = '';

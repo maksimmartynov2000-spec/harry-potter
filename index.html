@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·2d676ca0">
-<meta name="app-version" content="13">
+<meta name="app-build" content="2026-12-25·3fc0ccc8">
+<meta name="app-version" content="14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1410">
@@ -163,6 +163,41 @@ input:focus, textarea:focus { outline: 2px solid var(--gold2); outline-offset: 0
   .gmsh .mbtns, .gmsh .acts { margin-top: 8px; }
   .gmsh .btn { min-height: 46px; }
 }
+
+/* облако: строка в настройках, окно с личным кодом (57-cloud.js), выбор партии */
+.clrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px 12px 16px; text-align: left; cursor: pointer; }
+.clrow span { flex: 1; min-width: 0; }
+.clrow b { display: block; font-weight: 600; }
+.clrow small { display: block; font-size: 14px; line-height: 1.35; color: var(--mut); }
+.clrow svg, .cl-st svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--mut); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.clrow svg.go { width: 20px; height: 20px; }
+.clrow[data-tone=ok] svg:first-child, .cl-st.ok svg { stroke: var(--gold); }
+.clrow[data-tone=bad] svg:first-child, .cl-st.bad svg { stroke: var(--warn); }
+.clrow[data-tone=bad] small { color: var(--warn); }
+.cl h4 { margin: 0 0 2px; font-size: 17px; }
+.cl p { margin: 0 0 10px; }
+.cl .muted { color: var(--mut); font-size: 15px; }
+.cl-f { display: flex; gap: 8px; }
+.cl .cl-in { flex: 1 1 auto; min-width: 0; text-transform: uppercase; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.cl-in::placeholder { color: var(--mut); opacity: .65; }
+.cl-f .btn { flex: none; }
+.cl-f.ask { flex-wrap: wrap; }
+.cl-f.ask .cl-in, .cl-f.ask .btn { flex: 1 0 100%; }
+.cl .cl-msg { margin: 8px 0 0; font-size: 15px; color: var(--mut); }
+.cl .cl-msg.bad { color: var(--warn); }
+.cl .cl-msg:empty { display: none; }
+.cl-st { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.cl-st small { display: block; font-size: 14px; font-weight: 400; color: var(--mut); }
+.cl-c { white-space: nowrap; letter-spacing: .04em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+.cl-c.big { font-size: 28px; font-weight: 700; letter-spacing: .08em; color: var(--goldT); }
+.cl-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl .btn.ghost { border-color: var(--line); color: var(--ink); }
+.cl .btn.danger { color: var(--warn); border-color: currentColor; }
+.cl-s { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0 -4px; }
+.cl-s button { min-height: 44px; padding: 0 4px; border: 0; background: none; font-size: 15px; color: var(--mut); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.clpick { text-align: left; }
+.clpick b, .clpick small { display: block; }
+.clpick small { font-size: 14px; font-weight: 400; line-height: 1.35; opacity: .85; }
 
 /* сетевые экраны */
 .code { font: 700 44px/1.1 var(--sans); letter-spacing: .22em; text-align: center; color: var(--gold); margin: 4px 0; }
@@ -2498,6 +2533,7 @@ function zoomCard(c) {
 // Партия с ботами живёт на этом устройстве (hpd:solo) и сохраняется после каждого действия.
 // Боты ходят тем же act(), что и люди; пауза между их действиями — botDelay. Память ботов не сохраняется:
 // после перезапуска они «забывают» увиденное (как человек, отошедший от стола).
+// G.t — когда последний раз ходил человек: по нему облако решает, какая из копий партии новее (58-cloud-own.js).
 
 function botLoop(c, onChange) {
   return setInterval(() => {
@@ -2532,31 +2568,41 @@ function soloCtrl(G) {
   const c = { kind: 'solo', G, mem: {} };
   c.view = () => viewFor(c.G, 0);
   c.gid = () => 'solo-' + c.G.seed;
-  c.act = (a) => { const r = act(c.G, 0, a); c.save(); App.update(); return r; };
-  c.save = () => { store.set('solo', c.G); };
-  c.loop = botLoop(c, () => { c.save(); App.update(); });
+  c.act = (a) => { const r = act(c.G, 0, a); if (r.ok) c.G.t = soloNow(clT(c.G)); c.save(); if (r.ok) cloud.save(); App.update(); return r; };
+  c.save = () => soloSave(c.G);
+  c.loop = botLoop(c, () => { c.save(); if (c.G.phase === 'over') cloud.save(); App.update(); });
   c.again = () => {
+    if (clOther(c.G)) { confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', again); return; }
+    again();
+  };
+  const again = () => {
+    soloEnd(c.G);
     const ps = c.G.players.map((p) => ({ name: p.bot ? p.name : SET.name || 'Вы', bot: p.bot }));
     c.G = newGame({ players: ps, size: c.G.size });
+    c.G.t = soloNow(0);
     c.mem = {};
     c.save();
+    cloud.save();
     sfx('shuffle');
     App.update();
   };
-  c.leave = () => { clearInterval(c.loop); c.save(); if (App.ctrl === c) App.ctrl = null; };
+  c.leave = () => { clearInterval(c.loop); c.save(); cloud.save(); if (App.ctrl === c) App.ctrl = null; };
   c.finish = () => { clearInterval(c.loop); if (c.G.phase === 'over') store.del('solo'); else c.save(); if (App.ctrl === c) App.ctrl = null; };
   return c;
 }
 function startSolo() {
-  const G = newGame({ players: soloPlayers(+SET.opp, +SET.lvl), size: +SET.size });
-  store.set('solo', G);
+  const was = soloLive(), G = newGame({ players: soloPlayers(+SET.opp, +SET.lvl), size: +SET.size });
+  if (was) soloEnd(was);   // начатую партию бросили: с другого устройства она не вернётся
+  G.t = soloNow(0);
+  soloSave(G);
+  cloud.save();
   App.ctrl = soloCtrl(G);
   sfx('shuffle');
   App.update();
 }
 function resumeSolo() {
-  const G = store.get('solo', null);
-  if (!gameOk(G) || G.phase === 'over') return false;
+  const G = soloLive();
+  if (!G) return false;
   App.ctrl = soloCtrl(G);
   App.update();
   return true;
@@ -2573,6 +2619,236 @@ App.update = () => {
   if (sheetOpen() && App.screen !== 'game') closeSheet();
   renderGame(v);
 };
+
+/* ===== js/57-cloud.js ===== */
+// ===================== Облако: прогресс по личному коду (общий файл — его можно взять в другую игру как есть) =====================
+// Своё у каждой игры — объект own (в Sandbox — 78a-cloud-own.js): что хранить и как объединять. Здесь — связь, очередь, состояния и окно.
+// Сервер: POST, тело — JSON строкой (text/plain).
+//   Прочитать: { code, app, device } → { ok, rev, data, part, parts }; большая запись — частями: ещё запросы с part: 1, 2…; у частей разный rev — читать заново.
+//   Записать:  { code, app, device, rev, data } → { ok, rev }; запись успела измениться — ошибка rev: прочитать, объединить, записать снова.
+//   data — упакованный текст (deflate и base64url), до CLOUD_MAX знаков.
+// Правило: в облако уходит не «то, что на устройстве», а объединение «запись + устройство» (own.join). Поэтому два устройства,
+// обрыв связи, повторный вход ничего не стирают и не удваивают: повтор даёт ту же запись, и писать её незачем.
+//
+// own = {
+//   app       — имя игры на сервере
+//   get(k), set(k, v), del(k) — хранилище игры; облако держит в нём ключи cloud (код и состояние) и dev (номер устройства)
+//   parse(s)  — текст записи → объект; 'new' — запись сделала более новая версия игры; null — не читается
+//   text(d)   — объект → текст; одинаковые записи — одинаковый текст
+//   join(d)   — новая запись: d (может быть null) плюс всё, что есть на устройстве
+//   take(d)   — добавить из записи на устройство: { any: что-то прибавилось, full: не хватило места }
+//   count(d), less(d, n) — сколько в записи того, чем можно пожертвовать, и запись, где этого только n (когда всё не помещается)
+//   busy()    — сейчас нельзя занимать процессор: идёт заезд
+//   empty()   — на устройстве прогресса нет
+//   fresh()   — на устройстве появилось новое из облака: перерисовать экран
+// }
+// В хранилище cloud: { code — код, was — подпись последнего кода, w — когда писали, d — есть несохранённое, e — ошибка, cut — сколько не поместилось }.
+const CLOUD_URL = 'https://trainer-sync.math-trainers.workers.dev/v1/sync';
+const CLOUD_MAX = 100000;       // знаков в записи
+const CLOUD_GAP = 60000;        // пока игра на экране, пишем не чаще
+const CLOUD_GAP_HIDE = 0;       // игру сворачивают — сразу
+const CLOUD_WAIT = 15000;       // сколько ждём ответа
+// тексты — одни на все приложения владельца; не помещается, не читается и прочее редкое — свои
+const CLOUD_TXT = {
+  ok: 'Сохранено в облаке', go: 'Сохраняю в облаке…', offline: 'Сохранится, когда будет интернет',
+  net: 'Нет связи с облаком. Прогресс сохранён на устройстве и отправится сам.', busy: 'Облако сейчас не отвечает. Прогресс сохранён на устройстве и отправится сам.',
+  code: 'Такого личного кода нет. Проверьте код.', off: 'Этот личный код отключён.',
+  app: 'Облако пока не знает эту игру. Прогресс остался на устройстве.', data: 'Облако не приняло запись. Прогресс остался на устройстве.',
+  size: 'Прогресс не помещается в облако. Он остался на устройстве — сохраните его в файл.', bad: 'Запись в облаке не читается. Прогресс остался на устройстве.',
+  new: 'В облаке прогресс из новой версии игры. Обновите игру.', full: 'На устройстве не хватило места для прогресса из облака.'
+};
+const CLOUD_IN = {   // при входе: код ещё не подключён, поэтому «отправится сам» здесь было бы неправдой
+  form: 'В личном коде 8 букв и цифр, например ABCD-2345. Букв O, I, L и цифр 0, 1 в нём не бывает.', code: CLOUD_TXT.code, off: CLOUD_TXT.off,
+  net: 'Нет связи с облаком. Попробуйте ещё раз, когда будет интернет.', often: 'Облако сейчас не отвечает. Попробуйте через минуту.', busy: 'Облако сейчас не отвечает. Попробуйте чуть позже.',
+  data: 'Облако сейчас не отвечает. Попробуйте чуть позже.', app: 'Облако пока не знает эту игру.', bad: 'Запись в облаке не читается.', new: 'В облаке прогресс из новой версии игры. Сначала обновите игру.',
+  full: 'Браузер не даёт сохранять данные на этом устройстве.', old: 'Этот браузер слишком старый для облака. Сохраняйте прогресс в файл.'
+};
+const CLOUD_ADD = 'Прогресс с этого устройства добавится к коду.';
+const cloudErr = (key) => Object.assign(new Error('cloud ' + key), { key });
+const cloudNap = (ms) => new Promise((r) => setTimeout(r, ms));
+// код: 8 букв и цифр без 0, O, 1, I, L; строчные, пробелы, тире и русские двойники букв — не ошибка. Не код — ''
+function cloudCode(s) {
+  const t = String(s).toUpperCase().replace(/[АВСЕНКМРТХУ]/g, (c) => 'ABCEHKMPTXY'['АВСЕНКМРТХУ'.indexOf(c)]).replace(/[\s\-‐-―−_.]/g, '');
+  return /^[A-HJKMNP-Z2-9]{8}$/.test(t) ? t.slice(0, 4) + '-' + t.slice(4) : '';
+}
+const cloudSig = (s) => { let h = 5381; for (let k = 0; k < s.length; k++) h = (h * 33 + s.charCodeAt(k)) % 4294967296; return h.toString(36); };
+const cloudCan = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function' && typeof AbortController === 'function';
+async function cloudPack(text) {
+  const b = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  let s = ''; for (let k = 0; k < b.length; k += 32768) s += String.fromCharCode.apply(null, b.subarray(k, k + 32768));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function cloudUnpack(data) {
+  const s = atob(data.replace(/-/g, '+').replace(/_/g, '/')), b = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) b[k] = s.charCodeAt(k);
+  const rd = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), dec = new TextDecoder(); let out = '';
+  for (;;) { const x = await rd.read(); if (x.done) return out + dec.decode(); out += dec.decode(x.value, { stream: true }); if (out.length > 2e7) { rd.cancel(); throw new Error('too big'); } }
+}
+
+function cloudMake(own) {
+  // base — последняя известная запись: { code, rev, doc, text }; gen — номер входа: ответы, пришедшие после отключения или другого входа, не нужны
+  let base = null, gen = 0, run = null, more = null, tm = 0, back = 0, seen = 0, edits = 0, act = '';
+  const waits = new Set(), wake = () => { for (const f of [...waits]) f(); };
+  const st = () => own.get('cloud', null) || {}, on = () => !!st().code;
+  const put = (o) => { own.set('cloud', Object.assign(st(), o)); C.changed(); };
+  const device = () => {
+    let d = own.get('dev', null); if (typeof d === 'string' && /^[a-z0-9]{8,32}$/.test(d)) return d;
+    d = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''); own.set('dev', d); return d;
+  };
+
+  async function ask(code, body) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), CLOUD_WAIT), text = JSON.stringify(Object.assign({ code, app: own.app, device: device() }, body));
+    let r = null, j = null;
+    try {
+      // игру сворачивают — запрос должен дойти и без неё (keepalive; браузеры разрешают его до 64 КБ)
+      r = await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text, cache: 'no-store', credentials: 'omit', keepalive: document.hidden && text.length < 60000, signal: ctl.signal });
+      j = await r.json();
+    } catch (e) { if (!r || ctl.signal.aborted) throw cloudErr('net'); } finally { clearTimeout(t); }
+    if (j && j.ok) return j;
+    const e = (j && j.error) || { 403: 'off', 404: 'code', 409: 'rev', 413: 'size', 429: 'often' }[r.status] || 'busy';
+    throw cloudErr(e === 'rev' || e === 'part' || e === 'often' || CLOUD_TXT[e] ? e : 'data');
+  }
+  // вся запись целиком: { rev, data }
+  async function read(code) {
+    for (let k = 0; k < 4; k++) {
+      const a = await ask(code, {}), n = a.parts || 1; if (a.data === null || a.data === undefined) return { rev: a.rev || 0, data: null };
+      let data = a.data, ok = true;
+      for (let p = 1; p < n && ok; p++) {
+        let b = null; try { b = await ask(code, { part: p }); } catch (e) { if (e.key !== 'part') throw e; }
+        if (b && b.rev === a.rev && typeof b.data === 'string') data += b.data; else ok = false;   // запись поменялась, пока читали
+      }
+      if (ok) return { rev: a.rev, data };
+    }
+    throw cloudErr('busy');
+  }
+  async function open(r, code) {
+    if (r.data === null) return { code, rev: r.rev, doc: null, text: '' };
+    let d = null; try { d = own.parse(await cloudUnpack(r.data)); } catch (e) { /* не распаковалась */ }
+    if (!d || d === 'new') throw cloudErr(d || 'bad');
+    return { code, rev: r.rev, doc: d, text: own.text(d) };
+  }
+  // упаковать; не помещается — убрать часть того, чем можно пожертвовать (шагами по 25)
+  async function fit(doc, max) {
+    const all = await cloudPack(own.text(doc)); if (all.length <= max) return { doc, data: all, cut: 0 };
+    const n = own.count(doc); let lo = 0, hi = Math.ceil(n / 25), best = null;
+    while (lo < hi) { const m = (lo + hi) >> 1, d = own.less(doc, m * 25), s = await cloudPack(own.text(d)); if (s.length <= max) { best = { doc: d, data: s, cut: n - m * 25 }; lo = m + 1; } else hi = m; }
+    if (!best) throw cloudErr('size');
+    return best;
+  }
+  // идёт заезд — подождать; игру свернули — уже можно
+  const calm = () => new Promise((res) => {
+    const free = () => document.hidden || !own.busy(); if (free()) { res(); return; }
+    const look = () => { if (free()) { clearInterval(t); waits.delete(look); res(); } }, t = setInterval(look, 700); waits.add(look);
+  });
+  const left = () => { const x = (st().w || 0) + (document.hidden ? CLOUD_GAP_HIDE : CLOUD_GAP) - Date.now(); return x > 0 && x <= CLOUD_GAP ? x : 0; };   // часы перевели назад — не ждём
+  function later(ms) { clearTimeout(tm); tm = setTimeout(() => sync({}), ms); }
+
+  async function pass(o, my) {
+    const code = st().code, live = () => my === gen; let fresh = o.read || !base || base.code !== code, max = own.max || CLOUD_MAX, tries = 0;
+    try {
+      for (;;) {
+        if (fresh) { const r = await read(code); if (!live()) return; seen = Date.now(); if (!base || base.code !== code || base.rev !== r.rev) { const b = await open(r, code); if (!live()) return; base = b; } fresh = false; }
+        await calm(); if (!live()) return;
+        const got = own.take(base.doc), was = edits, doc = own.join(base.doc); let n = { doc, data: '', cut: 0 }, text = own.text(doc);
+        if (got.any) { C.got = got; own.fresh(); }
+        if (text !== base.text) { n = await fit(doc, max); if (!live()) return; if (n.cut) text = own.text(n.doc); }
+        const done = () => { back = 0; put({ d: edits === was ? 0 : 1, e: got.full ? 'full' : '', cut: n.cut }); };
+        if (text === base.text) { done(); return; }
+        const ms = o.now ? 0 : left(); if (ms) { put({ d: 1, e: '' }); later(ms + 50); return; }
+        act = 'go'; put({ d: 1 });   // сохранено — только когда сервер ответил: закроют игру раньше — отправит при следующем запуске
+        try { const r = await ask(code, { rev: base.rev, data: n.data }); if (!live()) return; base = { code, rev: r.rev, doc: n.doc, text }; act = ''; put({ w: Date.now() }); done(); return; } catch (e) {
+          if (!live()) return; act = '';
+          if (++tries > 5) throw e.key === 'rev' ? cloudErr('busy') : e;
+          if (e.key === 'rev') { fresh = true; await cloudNap(150 + Math.random() * 600 * tries); if (!live()) return; } else if (e.key === 'size' && max > 20000) max = Math.floor(max * 0.7); else throw e;
+        }
+      }
+    } catch (e) {
+      if (!live()) return; act = '';
+      const k = CLOUD_TXT[e.key] || e.key === 'often' ? e.key : 'busy';
+      put({ e: k });
+      if (k === 'often') later(60000); else if (k === 'net' || k === 'busy') { back = Math.min(600000, Math.max(60000, back * 2)); later(back); }   // остальное само не пройдёт: пробуем при возвращении в игру
+    }
+  }
+  // o.read — сначала прочитать запись заново, o.now — запуск игры: что не ушло в прошлый раз, отправить не дожидаясь минуты. Одновременно идёт один проход; просьбы за это время — ещё один после него
+  function sync(o) {
+    if (!on() || !cloudCan()) return Promise.resolve();
+    if (run) { more = { read: !!(o.read || (more && more.read)) }; return run; }
+    clearTimeout(tm);
+    const my = gen, p = pass(o, my).then(() => { if (run !== p) return; run = null; act = ''; const m = more; more = null; C.changed(); if (m && my === gen) sync(m); });
+    run = p; return p;
+  }
+  function reset() { gen++; base = null; run = null; more = null; back = 0; act = ''; clearTimeout(tm); wake(); }
+
+  const C = {
+    on, sync, empty: own.empty, got: null, changed: () => { /* окно закрыто */ },
+    get code() { return st().code || ''; },
+    get cut() { return st().cut || 0; },
+    // ключ в CLOUD_TXT и вид: ok, wait (сделается само) или bad (нужно внимание); слишком часто (often) — молча ждём минуту
+    get state() { const s = st(), e = s.e; if (e && !['net', 'often', 'busy'].includes(e)) return [e, 'bad']; if (act) return [act, 'wait']; if (!s.d) return ['ok', 'ok']; return [e === 'busy' ? e : e === 'net' ? (navigator.onLine === false ? 'offline' : 'net') : 'go', 'wait']; },
+    // что-то на устройстве поменялось (сама запись уйдёт при сворачивании или по save)
+    touch() { edits++; const s = st(); if (s.code && !s.d) put({ d: 1 }); },
+    again() { put({ d: 1, e: '' }); sync({ read: 1 }); },
+    save() { if (on() && !run) { const ms = left(); if (ms) later(ms + 50); else later(1500); } else if (on()) sync({}); },
+    // войти: '' — готово, 'other' — на устройстве прогресс другого кода (спросить и повторить с sure), иначе — ключ в CLOUD_IN
+    async login(text, sure) {
+      const code = cloudCode(text); if (!code) return 'form'; if (!cloudCan()) return 'old';
+      reset(); const my = gen, s = st(); let b;
+      const stay = (r) => { if (on()) later(1000); return r; };   // не вошли — прежний код, если был, остаётся
+      try { b = await open(await read(code), code); } catch (e) { return my !== gen ? null : stay(CLOUD_IN[e.key] ? e.key : 'busy'); }
+      if (my !== gen) return null;
+      if (!sure && s.was && s.was !== cloudSig(code) && !own.empty()) return stay('other');
+      own.set('cloud', { code, was: cloudSig(code), d: 1 }); if (!on()) return 'full';
+      base = b; C.got = null; seen = Date.now(); await sync({}); return '';
+    },
+    // отключить: прогресс остаётся и на устройстве, и в облаке
+    out() { reset(); own.set('cloud', { was: st().was }); C.changed(); },
+    start() {
+      if (on()) sync({ read: 1, now: 1 });
+      const hide = () => { wake(); const s = st(); if (s.code && s.d) sync({}); }, show = () => { if (on() && Date.now() - seen > 5000) sync({ read: 1 }); };
+      document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else show(); });
+      window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
+      window.addEventListener('online', () => { const s = st(); if (s.code && (s.d || s.e)) sync({ read: 1 }); });
+    }
+  };
+  return C;
+}
+
+// ---------- окно: вход по коду, состояние, «Показать код», «Ввести другой код», «Отключить код» ----------
+// el — пустой блок; o.done(вошли) — вошли или отключили (перерисовать всё окно), o.ico — значок облака. Классы — .cl-… в style.css
+function cloudBox(el, C, o) {
+  let sure = '', view = '';   // view: '' — состояние, 'code' — показан код, 'form' — ввод другого кода, 'out' — «Отключить?»
+  const say = (t, bad) => { const m = el.querySelector('.cl-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } };
+  const link = (k, t) => `<button type="button" data-cl="${k}">${t}</button>`;
+  function form() {
+    el.innerHTML = `<h4>Личный код</h4><p class="muted">С ним прогресс сохраняется и виден на всех ваших устройствах.</p>
+      <form class="cl-f"><input type="text" class="cl-in" placeholder="ABCD-2345" aria-label="Личный код" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="submit" class="btn">Войти</button></form>
+      <p class="cl-msg" role="status"></p>${C.on() ? `<div class="cl-s">${link('back', 'Назад')}</div>` : ''}`;
+    const f = el.querySelector('form'), i = el.querySelector('input'), b = f.querySelector('button'), hint = () => say(C.empty() ? '' : CLOUD_ADD);
+    hint();
+    i.addEventListener('input', () => { sure = ''; b.textContent = 'Войти'; f.classList.remove('ask'); hint(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (b.disabled) return;
+      const v = i.value; b.disabled = i.readOnly = true; say('Проверяю…');
+      const r = await C.login(v, sure && sure === cloudCode(v)); if (r === null) return;
+      if (r === '') { if (o.done) o.done(true); return; }
+      b.disabled = i.readOnly = false;
+      if (r === 'other') { sure = cloudCode(v); b.textContent = 'Войти и объединить'; f.classList.add('ask'); say('На этом устройстве прогресс с другого личного кода. Если войти, он добавится к этому коду.', true); } else say(CLOUD_IN[r], true);
+    });
+  }
+  function draw() {
+    if (!C.on() || view === 'form') { form(); return; }
+    const [k, tone] = C.state, cut = k === 'ok' && C.cut;
+    el.innerHTML = `<h4>Личный код</h4><p class="cl-st ${tone}" role="status">${o.ico || ''}<span>${CLOUD_TXT[k]}${cut ? `<small>Не поместилось машинок: ${cut}. Они остались на этом устройстве.</small>` : ''}</span></p>${
+      view === 'out' ? `<p>Подключиться снова можно тем же кодом: <b class="cl-c">${C.code}</b>. Запишите его, если он нигде не сохранён.</p><div class="cl-b"><button type="button" class="btn ghost sm danger" data-cl="yes">Отключить</button><button type="button" class="btn ghost sm" data-cl="back">Не отключать</button></div>`
+        : `${view === 'code' ? `<p class="cl-c big">${C.code}</p><p class="muted">Введите этот код на другом устройстве — там появится тот же прогресс.</p>` : ''}
+      <div class="cl-s">${tone === 'bad' ? link('again', 'Повторить') : ''}${view === 'code' ? '' : link('code', 'Показать код')}${link('form', 'Ввести другой код')}${link('out', 'Отключить код')}</div>`}`;
+  }
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-cl]'), a = b && b.dataset.cl; if (!a) return;
+    if (a === 'again') C.again(); else if (a === 'yes') { C.out(); if (o.done) o.done(false); } else { view = a === 'back' ? '' : a; draw(); if (a === 'form') el.querySelector('input').focus(); }
+  };
+  C.changed = () => { if (!el.isConnected) C.changed = () => { /* окно закрыто */ }; else if (C.on() && !el.querySelector('form')) draw(); };
+  draw(); if (C.on() && C.state[1] === 'wait') C.save();   // окно открыли, а новое ещё не ушло — отправить, как только можно
+}
 
 /* ===== js/57-viewer.js ===== */
 // ===================== КАРТА НА ВЕСЬ ЭКРАН И ВСЯ КОЛОДА =====================
@@ -2792,6 +3068,213 @@ function showDeck(back) {
   });
 }
 
+/* ===== js/58-cloud-own.js ===== */
+// ===================== ОБЛАКО: незаконченная партия с ботами по личному коду (общее — 57-cloud.js) =====================
+// Запись — JSON, v: 1:
+//   g: партия или null — вид тот же, что у hpd:solo; t — когда в ней последний раз ходил человек (мс);  → остаётся та, в которой ходили последней
+//   x: { зерно партии: когда её доиграли или бросили ради новой }                                       → объединяются; прежняя копия не возвращается
+// Чего эта версия не знает, остаётся в записи как было. Настроек, введённых имён, сетевой партии, ключа колоды и ответов на вопросы
+// в записи нет: сюда попадает только то, что вернули clWire и soloend. Имя человека вычищается, на другом устройстве — тамошнее.
+// Партия цельная: два хода с двух устройств не складываются. Открытую партию облако само не меняет — спрашивает (clAsk).
+// На устройстве: hpd:cloud — код и состояние, hpd:cdev — номер устройства для облака (hpd:dev — сетевой, его сюда не отдаём),
+// hpd:soloend — законченные партии, hpd:cseen — какую партию видели в облаке, hpd:cask — вошли по коду, а какую партию продолжить, ещё не выбрано.
+const CL_V = 1, CL_END = 30;
+const clT = (G) => G.t || G.at || 0;                                             // в сохранениях до 14-й версии t нет
+const clLater = (a, b) => clT(a) > clT(b) || (clT(a) === clT(b) && a.seed === b.seed && a.evn > b.evn);   // после хода человека сходили ещё и боты
+const clSame = (a, b) => a.seed === b.seed && clT(a) === clT(b) && a.evn === b.evn;
+const clDead = (x, G) => x[G.seed] >= clT(G);
+let clDoc = null, clTop = 0, clHold = null, clSheet = null, clTm = 0;            // последняя запись; самое позднее время в ней; партия из облака, про которую надо спросить
+
+// ---------- партия на устройстве (пульт — 55-ctrl.js) ----------
+// часы на устройствах идут чуть по-разному: ход после того, что уже видели, — всегда позже него
+const soloNow = (was) => Math.max(Date.now(), (was || 0) + 1, clTop + 1);
+function soloLive() { const G = store.get('solo', null); return gameOk(G) && G.phase !== 'over' ? G : null; }
+function soloSave(G) {
+  const was = store.get('solo', null);
+  if (G.phase === 'over') soloEnd(G);
+  if (JSON.stringify(was) !== JSON.stringify(G)) { store.set('solo', G); cloud.touch(); }
+}
+// партию доиграли или бросили ради новой
+function soloEnd(G, at) {
+  const x = store.get('soloend', null) || {};
+  if (clDead(x, G)) return;
+  x[G.seed] = at || soloNow(clT(G));
+  store.set('soloend', clTrim(x));
+  cloud.touch();
+}
+const clTrim = (x) => Object.fromEntries(Object.entries(x).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, CL_END));
+
+// ---------- запись ----------
+// партия для облака: без введённых имён и без служебного времени стола
+function clWire(G) {
+  const g = clone(G);
+  g.t = clT(G);
+  delete g.at;
+  g.players.forEach((p) => { if (!p.bot || !BOT_NAMES.includes(p.name)) p.name = ''; });
+  return g;
+}
+// партия из облака: все карты на месте и по одной, роли и числа — настоящие; иначе null
+function clGame(g) {
+  try {
+    if (!gameOk(g) || g.phase !== 'play' || (g.size !== 36 && g.size !== 52) || g.players.length < 2 || g.players.length > 4) return null;
+    const n = g.players.length, num = (x) => Number.isInteger(x) && x >= 0, who = (x) => num(x) && x < n, whoN = (x) => x === null || who(x), bool = (x) => typeof x === 'boolean';
+    const all = makeDeck(g.size), isC = (c) => all.includes(c), cards = [...g.deck, ...g.disc];
+    for (const p of g.players) {
+      if (!Array.isArray(p.hand) || !num(p.place) || !['', 'take', 'done'].includes(p.say) || !num(p.bot) || p.bot >= BOT_LVL.length) return null;
+      cards.push(...p.hand);
+    }
+    if (g.players[0].bot || g.players.slice(1).some((p) => !p.bot)) return null;
+    const role = (s) => s === undefined || (whoN(s.att) && whoN(s.def));
+    for (const q of g.table) { if (!isC(q.a) || !who(q.ap) || !whoN(q.dp) || !role(q.st) || !role(q.tr)) return null; cards.push(q.a); if (q.d !== null) cards.push(q.d); }
+    if (cards.length !== g.size || new Set(cards).size !== g.size || !cards.every(isC) || !isC(g.trump) || g.ts !== suitOf(g.trump)) return null;
+    if (![g.seed, g.rs, g.rid, g.bitos, g.evn, g.places, g.t].every(num) || !bool(g.started) || !bool(g.open) || !whoN(g.att) || !whoN(g.def) || (g.table.length && (g.att === null || g.def === null))) return null;
+    if (g.order.length !== n || new Set(g.order).size !== n || !g.order.every(who)) return null;
+    if (!Array.isArray(g.ev) || !g.ev.every((e) => num(e.n) && typeof e.k === 'string' && whoN(e.p) && (e.cs === undefined || (Array.isArray(e.cs) && e.cs.every(isC))) && (e.on === undefined || isC(e.on)))) return null;
+    return g;
+  } catch (e) { return null; }
+}
+function clParse(text) {
+  const d = JSON.parse(text), obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(d) || !(d.v >= 1)) return null;
+  if (d.v > CL_V || (obj(d.g) && d.g.v > GAME_V)) return 'new';
+  d.g = obj(d.g) ? clGame(d.g) : null;
+  d.x = Object.fromEntries(Object.entries(obj(d.x) ? d.x : {}).filter(([k, t]) => /^\d{1,10}$/.test(k) && Number.isFinite(t) && t >= 0));
+  return d;
+}
+const clOpen = () => !!App.ctrl && App.ctrl.kind === 'solo';                     // партия под руками (или открыта из неё, как «Правила»)
+const clMine = () => (clOpen() ? (App.ctrl.G.phase !== 'over' ? App.ctrl.G : null) : soloLive());
+const clSeen = (g) => { const s = store.get('cseen', null); if (g && (!s || clLater(g, s))) store.set('cseen', { seed: g.seed, t: clT(g), evn: g.evn }); };
+// запись + партия с этого устройства
+function clJoin(was) {
+  if (clHold && was) return was;                                                 // ждём ответа, какую продолжить
+  const d = Object.assign({ v: CL_V, g: null, x: {} }, was), x = d.x = Object.assign({}, d.x), end = store.get('soloend', null) || {}, L = clMine();
+  const kill = (G) => { if (!clDead(x, G)) x[G.seed] = clT(G); };
+  for (const s in end) if (!(x[s] >= end[s])) x[s] = end[s];
+  let g = d.g && !clDead(x, d.g) ? d.g : null;
+  if (L && !clDead(x, L)) {
+    if (!g || clLater(L, g)) { if (g && g.seed !== L.seed) kill(g); g = clWire(L); } else if (g.seed !== L.seed) kill(L);
+  }
+  d.g = g; d.x = clTrim(x);
+  clSeen(g);
+  return d;
+}
+// поставить партию из облака на устройство
+function clAdopt(g) {
+  const G = clone(g);
+  G.at = 0;
+  G.players.forEach((p, i) => { p.name = p.bot ? (BOT_NAMES.includes(p.name) ? p.name : 'Бот ' + i) : SET.name || 'Вы'; });
+  return store.set('solo', G);
+}
+function clTake(d) {
+  const r = { any: false, full: false };
+  clDoc = d;
+  if (!d) { store.del('cask'); return r; }
+  clTop = Math.max(0, d.g ? clT(d.g) : 0, ...Object.values(d.x));
+  const L = clMine(), open = clOpen(), end = store.get('soloend', null) || {}, g = d.g && !clDead(d.x, d.g) && !clDead(end, d.g) ? d.g : null, gone = !!L && clDead(d.x, L);
+  const s = store.get('cseen', null), ask = !!g && !!L && !clSame(g, L) && (!!clHold || (open ? (!s || clT(g) > s.t || clT(g) > clT(L)) && !(g.seed === L.seed && clT(g) === clT(L)) : !gone && g.seed !== L.seed && !!store.get('cask', 0)));
+  if (ask) { clHold = g; clAsk(); return r; }                                    // на другом устройстве ходили — а здесь партия открыта; или первый вход
+  if (clHold) { clHold = null; if (clSheet) clSheet.close(); }
+  store.del('cask');
+  if (open) return r;                                                            // открытую партию под руками не меняем
+  if (g && (!L || gone || clLater(g, L))) r.any = clAdopt(g); else if (gone) { store.del('solo'); r.any = true; } else return r;
+  r.full = !r.any;
+  clSeen(g);
+  return r;
+}
+// меню открывают после партии: то, что уже пришло из облака, — сразу, без сети
+const clSettle = () => { if (clDoc && cloud.on() && !clHold) clTake(clDoc); };
+// в облаке — другая живая партия, ещё не показанная здесь (стоим на экране «Конец партии»)
+const clOther = (G) => { const g = cloud.on() && clDoc && clDoc.g; return !!g && g.seed !== G.seed && !clDead(clDoc.x, g) && !clDead(store.get('soloend', null) || {}, g); };
+
+// ---------- какую партию продолжить ----------
+function clWhen(t) {
+  if (!t) return '';
+  const d = new Date(t), hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? 'сегодня в ' + hm : days === 1 ? 'вчера в ' + hm : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ' в ' + hm;
+}
+function clAbout(G) {
+  const n = G.players.length - 1, h = G.players[0].hand.length, w = clWhen(clT(G));
+  return `${n} ${plural(n, 'соперник', 'соперника', 'соперников')}, в колоде ${G.deck.length}, у вас ${h} ${plural(h, 'карта', 'карты', 'карт')}${w ? '<br>Последний ход — ' + w : ''}`;
+}
+function clAsk() {
+  clearTimeout(clTm);
+  if (!clHold) return;
+  const free = ['menu', 'settings', 'game'].includes(App.screen) && (!App.ctrl || clOpen()) && !$('.magic') && !R.drag && DECK.ready;
+  if (!free || (sheetOpen() && !clSheet)) { clTm = setTimeout(clAsk, 400); return; }   // заставка, открытое окно, карта в руке — чуть позже
+  const g = clHold, L = clMine();
+  if (!L) { clHold = null; return; }
+  const key = [g.seed, g.t, g.evn, L.seed, clT(L)].join();
+  if (clSheet && clSheet.key === key) return;                                   // уже показано: кнопка под пальцем остаётся той же
+  if (clSheet) { clSheet.key = ''; clSheet.close(); }
+  const one = g.seed === L.seed, late = clLater(g, L), pick = (id, t, G, main) => `<button type="button" class="btn${main ? '' : ' sec'} clpick" id="${id}"><b>${t}</b><small>${clAbout(G)}</small></button>`;
+  const S = openSheet(`<h2>Какую партию продолжить?</h2><p>${one ? 'Эту партию продолжили на другом устройстве.' : 'Здесь и в облаке — разные партии.'} Останется та, которую выберете.</p>
+    <div class="mbtns">${pick('caCloud', one ? 'С другого устройства' : 'Из облака', g, late)}${pick('caHere', 'С этого устройства', L, !late)}</div>`, { modal: true, onClose: () => { if (clSheet !== S) return; clSheet = null; if (S.key && clHold) clTm = setTimeout(clAsk, 400); } });
+  S.key = key; clSheet = S;
+  const done = () => { clHold = null; store.del('cask'); clSeen(g); S.close(); };
+  $('#caHere').onclick = () => {
+    const G = clMine();
+    done();
+    if (G) { G.t = soloNow(clT(G)); soloSave(G); }
+    cloud.touch(); cloud.sync({});
+    clFresh();
+  };
+  $('#caCloud').onclick = () => {
+    const open = clOpen(), G = clMine();
+    done();
+    if (open) { clearInterval(App.ctrl.loop); App.ctrl = null; }
+    clAdopt(g);
+    if (G && G.seed !== g.seed) soloEnd(G, clT(G) || 1);
+    cloud.touch(); cloud.sync({});
+    if (open) { App.screen = ''; resumeSolo(); } else clFresh();
+  };
+}
+
+// ---------- экран ----------
+// в меню появилась или пропала «Продолжить партию»; палец на экране — после касания, чтобы кнопка из-под него не ушла
+let clDown = false, clLate = false;
+for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) document.addEventListener(ev, () => { clDown = on; if (!on && clLate) setTimeout(clFresh, 80); }, true);
+function clFresh() {
+  if (clDown) { clLate = true; return; }
+  clLate = false;
+  if (App.screen === 'menu' && !sheetOpen()) { const y = window.scrollY; showMenu(); window.scrollTo(0, y); }
+}
+// редкое — своё: файла с прогрессом в этой игре нет
+CLOUD_TXT.size = 'Партия не помещается в облако. Она осталась на устройстве.';
+CLOUD_IN.old = 'Этот браузер слишком старый для облака. Партия сохраняется только на этом устройстве.';
+const CL_KEY = { dev: 'cdev' };
+const cloud = cloudMake({
+  app: 'hpd', max: 8000,
+  get: (k, def) => store.get(CL_KEY[k] || k, def), del: (k) => store.del(CL_KEY[k] || k),
+  set: (k, v) => {
+    if (k === 'cloud' && v.code && v.code !== (store.get('cloud', null) || {}).code) { store.set('cask', 1); store.del('cseen'); clHold = null; }   // вошли по коду
+    if (k === 'cloud' && !v.code) { clDoc = clHold = null; clTop = 0; store.del('cask'); store.del('cseen'); }                                    // отключили
+    store.set(CL_KEY[k] || k, v);
+  },
+  parse: clParse, text: (d) => JSON.stringify(d), join: clJoin, take: clTake, count: () => 0, less: (d) => d,
+  busy: () => !!R.drag, empty: () => !soloLive(), fresh: clFresh
+});
+
+// строка в настройках и окно
+const CL_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5z"/></svg>';
+const clRowHTML = () => `<button type="button" class="panel clrow" id="stCloud">${CL_ICO}<span><b>Прогресс в облаке</b><small id="stCloudT"></small></span><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+function clRow() {
+  const b = $('#stCloud');
+  if (!b) { cloud.changed = () => { /* настройки закрыты */ }; return; }
+  const [k, tone] = cloud.on() ? cloud.state : ['', ''];
+  b.dataset.tone = tone;
+  $('#stCloudT').textContent = clHold ? 'Выберите, какую партию продолжить' : k ? CLOUD_TXT[k] : 'Начали на одном устройстве — продолжили на другом';
+  cloud.changed = clRow;
+}
+function clWindow() {
+  const s = openSheet('<h2>Прогресс в облаке</h2><div class="cl" id="clBox"></div><p class="hint">В облако уходит только незаконченная партия с ботами. Имя, настройки и колода остаются на устройстве.</p><div class="acts"><button type="button" class="btn sec" data-close>Готово</button></div>', { onClose: clRow });
+  const draw = () => cloudBox($('#clBox'), cloud, { ico: CL_ICO, done: (inn) => {
+    if (clHold) { s.close(); clAsk(); return; }
+    draw();
+    if (inn && cloud.got && cloud.got.any) toast(soloLive() ? 'Партия из облака ждёт в меню' : 'Эту партию вы уже доиграли на другом устройстве', 3500);
+  } });
+  draw();
+}
+
 /* ===== js/60-screens.js ===== */
 // ===================== ЭКРАНЫ: меню, новая партия, правила, настройки =====================
 
@@ -2800,8 +3283,8 @@ const LVL_CHOICE = [1, 2, 3, 4, 5].map((l) => [l, BOT_LVL[l].name]);
 function showMenu() {
   if (App.ctrl && App.ctrl.leave) App.ctrl.leave();
   App.ctrl = null;
-  const solo = store.get('solo', null), net = store.get('net', null);
-  const canSolo = gameOk(solo) && solo.phase !== 'over';
+  clSettle();
+  const canSolo = !!soloLive(), net = store.get('net', null);
   const el = show('menu', `<div class="page menu"><div class="wrap">
     <div class="mhead"><div class="crest">${crestHTML()}</div>
     <h1 class="title">Harry Potter</h1>
@@ -2827,6 +3310,7 @@ function showMenu() {
 }
 
 function showNewSolo() {
+  const known = soloLive();   // эту партию согласились бросить; пока выбирали, из облака могла прийти другая
   const el = show('new', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>С ботами</h1></div>
     <div class="panel">
@@ -2842,7 +3326,11 @@ function showNewSolo() {
   bindSeg('nsOpp', (x) => { SET.opp = +x; saveSettings(); });
   bindSeg('nsLvl', (x) => { SET.lvl = +x; saveSettings(); lvlText(); });
   bindSeg('nsSize', (x) => { SET.size = +x; saveSettings(); });
-  $('#nsGo').onclick = startSolo;
+  $('#nsGo').onclick = () => {
+    const now = soloLive();
+    if (now && !(known && known.seed === now.seed)) confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', startSolo);
+    else startSolo();
+  };
 }
 const LVL_TEXT = {
   1: 'Ходит почти наугад.',
@@ -2901,11 +3389,13 @@ function showSettings(back) {
   const el = show('settings', `<div class="page"><div class="wrap">
     <div class="topbar">${BACK}<h1>Настройки</h1></div>
     <div class="panel">${settingsHTML()}</div>
+    ${store.get('dk', '') ? clRowHTML() : ''}
     <div class="panel small"><p class="hint" id="stVer">Версия ${esc(window.__VER || '—')}</p><button class="btn sec" id="stUpd">Проверить обновление</button></div>
     <p class="hint center">Личный фанатский проект, некоммерческий.</p>
   </div></div>`);
   onBack(el, back);
   bindSettings();
+  if ($('#stCloud')) { clRow(); $('#stCloud').onclick = clWindow; }
   $('#stUpd').onclick = () => window.__upd && window.__upd.manual();
 }
 
@@ -3957,6 +4447,8 @@ async function wifiGuestJoin(saved, fromLock) {
     }, true);
     hold(false);
   }
+
+  cloud.start();   // введён личный код — прочитать облако и отправить, что не ушло; без кода в сеть не ходит
 
   document.body.dataset.felt = SET.felt;
   const back = sess.get('back') || {};
