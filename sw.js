@@ -6,7 +6,7 @@
 // - Когда новая версия включена, страница узнаёт об этом по событию controllerchange (src/js/95-boot.js).
 // - Колода (deck/, 22 МБ) лежит в отдельной копии DECK, общей для всех версий: обновление её не перекачивает.
 //   В копии она остаётся зашифрованной.
-const BUILD = '2026-12-25·3fc0ccc8';
+const BUILD = '2026-12-25·0e3e604f';
 // Все файлы сайта, кроме самого sw.js и колоды. './' — это index.html. Добавили картинку — впишите: 'img/cat.png'.
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'vendor-qr.js', 'vendor-jsqr.js'];
 

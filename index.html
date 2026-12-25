@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-25·3fc0ccc8">
+<meta name="app-build" content="2026-12-25·0e3e604f">
 <meta name="app-version" content="14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -2538,7 +2538,7 @@ function zoomCard(c) {
 function botLoop(c, onChange) {
   return setInterval(() => {
     const G = c.G;
-    if (!G || G.phase !== 'play' || R.drag) return;
+    if (!G || G.phase !== 'play' || R.drag || (c.kind === 'solo' && clOver())) return;
     const now = Date.now();
     let changed = false;
     for (let pid = 0; pid < G.players.length; pid++) {
@@ -2568,11 +2568,15 @@ function soloCtrl(G) {
   const c = { kind: 'solo', G, mem: {} };
   c.view = () => viewFor(c.G, 0);
   c.gid = () => 'solo-' + c.G.seed;
-  c.act = (a) => { const r = act(c.G, 0, a); if (r.ok) c.G.t = soloNow(clT(c.G)); c.save(); if (r.ok) cloud.save(); App.update(); return r; };
+  c.act = (a) => {
+    if (clOver()) return { ok: false, why: 'Партия уже закончена' };   // на другом устройстве (58-cloud-own.js)
+    const r = act(c.G, 0, a); if (r.ok) c.G.t = soloNow(clT(c.G)); c.save(); if (r.ok) cloud.save(); App.update(); return r;
+  };
   c.save = () => soloSave(c.G);
   c.loop = botLoop(c, () => { c.save(); if (c.G.phase === 'over') cloud.save(); App.update(); });
   c.again = () => {
-    if (clOther(c.G)) { confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', again); return; }
+    const o = clOther(c.G);
+    if (o) { confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', () => { soloEnd(o); again(); }); return; }
     again();
   };
   const again = () => {
@@ -3072,18 +3076,21 @@ function showDeck(back) {
 // ===================== ОБЛАКО: незаконченная партия с ботами по личному коду (общее — 57-cloud.js) =====================
 // Запись — JSON, v: 1:
 //   g: партия или null — вид тот же, что у hpd:solo; t — когда в ней последний раз ходил человек (мс);  → остаётся та, в которой ходили последней
-//   x: { зерно партии: когда её доиграли или бросили ради новой }                                       → объединяются; прежняя копия не возвращается
+//   x: { зерно партии: когда её доиграли или бросили ради новой }  → объединяются; закончена навсегда: поздний ход на старой копии её не оживляет
+//   y: { зерно партии: её последний ход, когда вместо неё осталась другая }  → большее; оживает, только если в ней ходили позже
 // Чего эта версия не знает, остаётся в записи как было. Настроек, введённых имён, сетевой партии, ключа колоды и ответов на вопросы
 // в записи нет: сюда попадает только то, что вернули clWire и soloend. Имя человека вычищается, на другом устройстве — тамошнее.
-// Партия цельная: два хода с двух устройств не складываются. Открытую партию облако само не меняет — спрашивает (clAsk).
+// Партия цельная: два хода с двух устройств не складываются. Открытую партию облако само не меняет: ходили в другой копии — спрашивает,
+// какую продолжить; партия уже закончена — говорит об этом, и ходов она больше не принимает (clAsk).
 // На устройстве: hpd:cloud — код и состояние, hpd:cdev — номер устройства для облака (hpd:dev — сетевой, его сюда не отдаём),
-// hpd:soloend — законченные партии, hpd:cseen — какую партию видели в облаке, hpd:cask — вошли по коду, а какую партию продолжить, ещё не выбрано.
-const CL_V = 1, CL_END = 30;
+// hpd:soloend — законченные партии (x), hpd:sololost — уступившие другой (y), hpd:cseen — какую партию видели в облаке, hpd:cask — вошли по коду, а какую партию продолжить, ещё не выбрано.
+const CL_V = 1, CL_END = 60, CL_LOST = 20;
 const clT = (G) => G.t || G.at || 0;                                             // в сохранениях до 14-й версии t нет
 const clLater = (a, b) => clT(a) > clT(b) || (clT(a) === clT(b) && a.seed === b.seed && a.evn > b.evn);   // после хода человека сходили ещё и боты
 const clSame = (a, b) => a.seed === b.seed && clT(a) === clT(b) && a.evn === b.evn;
-const clDead = (x, G) => x[G.seed] >= clT(G);
-let clDoc = null, clTop = 0, clHold = null, clSheet = null, clTm = 0;            // последняя запись; самое позднее время в ней; партия из облака, про которую надо спросить
+const clDead = (d, G) => G.seed in d.x || d.y[G.seed] >= clT(G);
+const clEnds = () => ({ x: store.get('soloend', null) || {}, y: store.get('sololost', null) || {} });   // отметки этого устройства
+let clDoc = null, clTop = 0, clHold = null, clSheet = null, clTm = 0;            // последняя запись; самое позднее время в ней; о чём надо спросить: { g — партия из облака, over — открытая уже закончена }
 
 // ---------- партия на устройстве (пульт — 55-ctrl.js) ----------
 // часы на устройствах идут чуть по-разному: ход после того, что уже видели, — всегда позже него
@@ -3095,14 +3102,21 @@ function soloSave(G) {
   if (JSON.stringify(was) !== JSON.stringify(G)) { store.set('solo', G); cloud.touch(); }
 }
 // партию доиграли или бросили ради новой
-function soloEnd(G, at) {
-  const x = store.get('soloend', null) || {};
-  if (clDead(x, G)) return;
-  x[G.seed] = at || soloNow(clT(G));
-  store.set('soloend', clTrim(x));
+function soloEnd(G) {
+  const { x } = clEnds();
+  if (G.seed in x) return;
+  x[G.seed] = soloNow(clT(G));
+  store.set('soloend', clTrim(x, CL_END));
   cloud.touch();
 }
-const clTrim = (x) => Object.fromEntries(Object.entries(x).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, CL_END));
+// вместо этой партии осталась другая
+function soloLost(G) {
+  const { y } = clEnds();
+  if (y[G.seed] >= clT(G)) return;
+  y[G.seed] = clT(G);
+  store.set('sololost', clTrim(y, CL_LOST));
+}
+const clTrim = (x, n) => Object.fromEntries(Object.entries(x).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, n));
 
 // ---------- запись ----------
 // партия для облака: без введённых имён и без служебного времени стола
@@ -3138,7 +3152,7 @@ function clParse(text) {
   if (!obj(d) || !(d.v >= 1)) return null;
   if (d.v > CL_V || (obj(d.g) && d.g.v > GAME_V)) return 'new';
   d.g = obj(d.g) ? clGame(d.g) : null;
-  d.x = Object.fromEntries(Object.entries(obj(d.x) ? d.x : {}).filter(([k, t]) => /^\d{1,10}$/.test(k) && Number.isFinite(t) && t >= 0));
+  for (const m of ['x', 'y']) d[m] = Object.fromEntries(Object.entries(obj(d[m]) ? d[m] : {}).filter(([k, t]) => /^\d{1,10}$/.test(k) && Number.isFinite(t) && t >= 0));
   return d;
 }
 const clOpen = () => !!App.ctrl && App.ctrl.kind === 'solo';                     // партия под руками (или открыта из неё, как «Правила»)
@@ -3147,19 +3161,20 @@ const clSeen = (g) => { const s = store.get('cseen', null); if (g && (!s || clLa
 // запись + партия с этого устройства
 function clJoin(was) {
   if (clHold && was) return was;                                                 // ждём ответа, какую продолжить
-  const d = Object.assign({ v: CL_V, g: null, x: {} }, was), x = d.x = Object.assign({}, d.x), end = store.get('soloend', null) || {}, L = clMine();
-  const kill = (G) => { if (!clDead(x, G)) x[G.seed] = clT(G); };
-  for (const s in end) if (!(x[s] >= end[s])) x[s] = end[s];
-  let g = d.g && !clDead(x, d.g) ? d.g : null;
-  if (L && !clDead(x, L)) {
-    if (!g || clLater(L, g)) { if (g && g.seed !== L.seed) kill(g); g = clWire(L); } else if (g.seed !== L.seed) kill(L);
+  const d = Object.assign({ v: CL_V, g: null, x: {}, y: {} }, was), end = clEnds(), L = clMine();
+  for (const m of ['x', 'y']) { d[m] = Object.assign({}, d[m]); for (const s in end[m]) if (!(d[m][s] >= end[m][s])) d[m][s] = end[m][s]; }
+  const lost = (G) => { if (!clDead(d, G)) d.y[G.seed] = clT(G); };
+  let g = d.g && !clDead(d, d.g) ? d.g : null;
+  if (L && !clDead(d, L)) {
+    if (!g || clLater(L, g)) { if (g && g.seed !== L.seed) lost(g); g = clWire(L); } else if (g.seed !== L.seed) lost(L);
   }
-  d.g = g; d.x = clTrim(x);
+  d.g = g; d.x = clTrim(d.x, CL_END); d.y = clTrim(d.y, CL_LOST);
   clSeen(g);
   return d;
 }
 // поставить партию из облака на устройство
-function clAdopt(g) {
+function clAdopt(g, was) {
+  if (was && was.seed !== g.seed) soloLost(was);
   const G = clone(g);
   G.at = 0;
   G.players.forEach((p, i) => { p.name = p.bot ? (BOT_NAMES.includes(p.name) ? p.name : 'Бот ' + i) : SET.name || 'Вы'; });
@@ -3169,14 +3184,16 @@ function clTake(d) {
   const r = { any: false, full: false };
   clDoc = d;
   if (!d) { store.del('cask'); return r; }
-  clTop = Math.max(0, d.g ? clT(d.g) : 0, ...Object.values(d.x));
-  const L = clMine(), open = clOpen(), end = store.get('soloend', null) || {}, g = d.g && !clDead(d.x, d.g) && !clDead(end, d.g) ? d.g : null, gone = !!L && clDead(d.x, L);
-  const s = store.get('cseen', null), ask = !!g && !!L && !clSame(g, L) && (!!clHold || (open ? (!s || clT(g) > s.t || clT(g) > clT(L)) && !(g.seed === L.seed && clT(g) === clT(L)) : !gone && g.seed !== L.seed && !!store.get('cask', 0)));
-  if (ask) { clHold = g; clAsk(); return r; }                                    // на другом устройстве ходили — а здесь партия открыта; или первый вход
+  clTop = Math.max(0, d.g ? clT(d.g) : 0, ...Object.values(d.x), ...Object.values(d.y));
+  const L = clMine(), open = clOpen(), g = d.g && !clDead(d, d.g) && !clDead(clEnds(), d.g) ? d.g : null, gone = !!L && clDead(d, L);
+  // открытую партию доиграли или бросили на другом устройстве
+  if (open && gone && (L.seed in d.x || !g)) { clHold = { g, over: true }; clAsk(); return r; }
+  const s = store.get('cseen', null), ask = !!g && !!L && !clSame(g, L) && ((!!clHold && !clHold.over) || (open ? (!s || clT(g) > s.t || clT(g) > clT(L)) && !(g.seed === L.seed && clT(g) === clT(L)) : !gone && g.seed !== L.seed && !!store.get('cask', 0)));
+  if (ask) { clHold = { g, over: false }; clAsk(); return r; }                                    // на другом устройстве ходили — а здесь партия открыта; или первый вход
   if (clHold) { clHold = null; if (clSheet) clSheet.close(); }
   store.del('cask');
   if (open) return r;                                                            // открытую партию под руками не меняем
-  if (g && (!L || gone || clLater(g, L))) r.any = clAdopt(g); else if (gone) { store.del('solo'); r.any = true; } else return r;
+  if (g && (!L || gone || clLater(g, L))) r.any = clAdopt(g, gone ? null : L); else if (gone) { store.del('solo'); r.any = true; } else return r;
   r.full = !r.any;
   clSeen(g);
   return r;
@@ -3184,9 +3201,11 @@ function clTake(d) {
 // меню открывают после партии: то, что уже пришло из облака, — сразу, без сети
 const clSettle = () => { if (clDoc && cloud.on() && !clHold) clTake(clDoc); };
 // в облаке — другая живая партия, ещё не показанная здесь (стоим на экране «Конец партии»)
-const clOther = (G) => { const g = cloud.on() && clDoc && clDoc.g; return !!g && g.seed !== G.seed && !clDead(clDoc.x, g) && !clDead(store.get('soloend', null) || {}, g); };
+const clOther = (G) => { const g = cloud.on() && clDoc && clDoc.g; return g && g.seed !== G.seed && !clDead(clDoc, g) && !clDead(clEnds(), g) ? g : null; };
+// открытая партия уже закончена на другом устройстве: пока не ответили — ни ходов, ни ботов
+const clOver = () => !!clHold && clHold.over;
 
-// ---------- какую партию продолжить ----------
+// ---------- какую партию продолжить; партия уже закончена ----------
 function clWhen(t) {
   if (!t) return '';
   const d = new Date(t), hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
@@ -3196,20 +3215,42 @@ function clAbout(G) {
   const n = G.players.length - 1, h = G.players[0].hand.length, w = clWhen(clT(G));
   return `${n} ${plural(n, 'соперник', 'соперника', 'соперников')}, в колоде ${G.deck.length}, у вас ${h} ${plural(h, 'карта', 'карты', 'карт')}${w ? '<br>Последний ход — ' + w : ''}`;
 }
+// окно поверх игры: само не закрывается, Esc — появится снова
+function clShow(key, html) {
+  if (clSheet) { clSheet.key = ''; clSheet.close(); }
+  const S = openSheet(html, { modal: true, onClose: () => { if (clSheet !== S) return; clSheet = null; if (S.key && clHold) clTm = setTimeout(clAsk, 400); } });
+  S.key = key; clSheet = S;
+  return S;
+}
+// вместо открытой партии — партия из облака
+function clSwap(g, was) {
+  const open = clOpen();
+  if (open) { clearInterval(App.ctrl.loop); App.ctrl = null; }
+  clAdopt(g, was);
+  cloud.touch(); cloud.sync({});
+  if (open) { App.screen = ''; resumeSolo(); } else clFresh();
+}
 function clAsk() {
   clearTimeout(clTm);
   if (!clHold) return;
   const free = ['menu', 'settings', 'game'].includes(App.screen) && (!App.ctrl || clOpen()) && !$('.magic') && !R.drag && DECK.ready;
-  if (!free || (sheetOpen() && !clSheet)) { clTm = setTimeout(clAsk, 400); return; }   // заставка, открытое окно, карта в руке — чуть позже
-  const g = clHold, L = clMine();
-  if (!L) { clHold = null; return; }
-  const key = [g.seed, g.t, g.evn, L.seed, clT(L)].join();
+  // заставка, открытое окно, карта в руке, летят карты — чуть позже
+  if (!clSheet && (!free || sheetOpen() || (document.getAnimations && document.getAnimations().length))) { clTm = setTimeout(clAsk, 250); return; }
+  const { g, over } = clHold, L = clMine();
+  if (!L || (over && !clOpen())) { clHold = null; if (clSheet) clSheet.close(); return; }
+  const key = [over, g && [g.seed, g.t, g.evn], L.seed, clT(L)].join();
   if (clSheet && clSheet.key === key) return;                                   // уже показано: кнопка под пальцем остаётся той же
-  if (clSheet) { clSheet.key = ''; clSheet.close(); }
+  if (over) {
+    const S = clShow(key, `<h2>Партия уже закончена</h2><p>Её доиграли или начали новую на другом устройстве.</p>
+      <div class="mbtns">${g ? '<button type="button" class="btn" id="coNew">Продолжить новую</button>' : ''}<button type="button" class="btn${g ? ' sec' : ''}" id="coMenu">В меню</button></div>`);
+    const done = () => { clHold = null; S.close(); };
+    $('#coMenu').onclick = () => { done(); showMenu(); };
+    if (g) $('#coNew').onclick = () => { done(); clSeen(g); clSwap(g); };
+    return;
+  }
   const one = g.seed === L.seed, late = clLater(g, L), pick = (id, t, G, main) => `<button type="button" class="btn${main ? '' : ' sec'} clpick" id="${id}"><b>${t}</b><small>${clAbout(G)}</small></button>`;
-  const S = openSheet(`<h2>Какую партию продолжить?</h2><p>${one ? 'Эту партию продолжили на другом устройстве.' : 'Здесь и в облаке — разные партии.'} Останется та, которую выберете.</p>
-    <div class="mbtns">${pick('caCloud', one ? 'С другого устройства' : 'Из облака', g, late)}${pick('caHere', 'С этого устройства', L, !late)}</div>`, { modal: true, onClose: () => { if (clSheet !== S) return; clSheet = null; if (S.key && clHold) clTm = setTimeout(clAsk, 400); } });
-  S.key = key; clSheet = S;
+  const S = clShow(key, `<h2>Какую партию продолжить?</h2><p>${one ? 'Эту партию продолжили на другом устройстве.' : 'Здесь и в облаке — разные партии.'} Останется та, которую выберете.</p>
+    <div class="mbtns">${pick('caCloud', one ? 'С другого устройства' : 'Из облака', g, late)}${pick('caHere', 'С этого устройства', L, !late)}</div>`);
   const done = () => { clHold = null; store.del('cask'); clSeen(g); S.close(); };
   $('#caHere').onclick = () => {
     const G = clMine();
@@ -3219,13 +3260,9 @@ function clAsk() {
     clFresh();
   };
   $('#caCloud').onclick = () => {
-    const open = clOpen(), G = clMine();
+    const G = clMine();
     done();
-    if (open) { clearInterval(App.ctrl.loop); App.ctrl = null; }
-    clAdopt(g);
-    if (G && G.seed !== g.seed) soloEnd(G, clT(G) || 1);
-    cloud.touch(); cloud.sync({});
-    if (open) { App.screen = ''; resumeSolo(); } else clFresh();
+    clSwap(g, G);
   };
 }
 

@@ -7,7 +7,7 @@
 function botLoop(c, onChange) {
   return setInterval(() => {
     const G = c.G;
-    if (!G || G.phase !== 'play' || R.drag) return;
+    if (!G || G.phase !== 'play' || R.drag || (c.kind === 'solo' && clOver())) return;
     const now = Date.now();
     let changed = false;
     for (let pid = 0; pid < G.players.length; pid++) {
@@ -37,11 +37,15 @@ function soloCtrl(G) {
   const c = { kind: 'solo', G, mem: {} };
   c.view = () => viewFor(c.G, 0);
   c.gid = () => 'solo-' + c.G.seed;
-  c.act = (a) => { const r = act(c.G, 0, a); if (r.ok) c.G.t = soloNow(clT(c.G)); c.save(); if (r.ok) cloud.save(); App.update(); return r; };
+  c.act = (a) => {
+    if (clOver()) return { ok: false, why: 'Партия уже закончена' };   // на другом устройстве (58-cloud-own.js)
+    const r = act(c.G, 0, a); if (r.ok) c.G.t = soloNow(clT(c.G)); c.save(); if (r.ok) cloud.save(); App.update(); return r;
+  };
   c.save = () => soloSave(c.G);
   c.loop = botLoop(c, () => { c.save(); if (c.G.phase === 'over') cloud.save(); App.update(); });
   c.again = () => {
-    if (clOther(c.G)) { confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', again); return; }
+    const o = clOther(c.G);
+    if (o) { confirmSheet('Новая партия?', 'Партия, начатая на другом устройстве, пропадёт. Продолжить её можно из меню.', 'Новая партия', () => { soloEnd(o); again(); }); return; }
     again();
   };
   const again = () => {

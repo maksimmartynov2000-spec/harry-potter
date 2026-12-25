@@ -46,6 +46,7 @@ module.exports = async function cloudTest(H) {
   const hide = async (d) => { await ev(d, () => { window.__hide(true); }); await until(d.page, () => cloud.state[1] !== 'wait' || cloud.state[0] !== 'go', null, 3000); await sleep(60); };
   const back = async (d) => { await ev(d, async () => { window.__skip(61000); window.__hide(false); await cloud.sync({ read: 1 }); }); await sleep(120); };
   const has = (d) => ev(d, () => { const G = soloLive(); return G ? G.seed + ':' + G.players[0].hand.length : ''; });
+  const over = (d) => until(d.page, () => !!$('#coMenu') && sheetOpen(), null, 3000);
   const btn = (d) => ev(d, () => !!$('#mCont'));
   const asked = (d) => until(d.page, () => !!$('#caHere') && sheetOpen(), null, 2500);
   const quiet = async (d) => { await sleep(700); return ev(d, () => !$('#caHere')); };
@@ -64,7 +65,7 @@ module.exports = async function cloudTest(H) {
     for (const b of d.sent) {
       const q = JSON.parse(b), t = b + (q.data ? unpack(q.data) : ''), low = t.toLowerCase();
       if (Object.keys(q).some((k) => !['code', 'app', 'device', 'rev', 'data', 'part'].includes(k)) || q.app !== 'hpd') bad.push('лишние поля ' + Object.keys(q));
-      if (q.data) { const r = JSON.parse(unpack(q.data)); if (Object.keys(r).some((k) => !['v', 'g', 'x', 'новое'].includes(k))) bad.push('в записи ' + Object.keys(r)); if (q.data.length > 8000) bad.push('длина ' + q.data.length); }
+      if (q.data) { const r = JSON.parse(unpack(q.data)); if (Object.keys(r).some((k) => !['v', 'g', 'x', 'y', 'новое'].includes(k))) bad.push('в записи ' + Object.keys(r)); if (q.data.length > 8000) bad.push('длина ' + q.data.length); }
       for (const s of [...NAMES, d.name, loc.dev, ...H.TEST_A, '"dk"', '"net"', 'felt', 'settings']) if (s && low.includes(s.toLowerCase())) bad.push(s);
       for (let i = 0; i + 10 <= loc.dk.length; i++) if (t.includes(loc.dk.slice(i, i + 10))) { bad.push('ключ колоды'); break; }
     }
@@ -156,8 +157,8 @@ module.exports = async function cloudTest(H) {
       ok(rec(S).g === null && rec(S).x[seed] > 0, 'в облаке — отметка, что доиграли');
       await back(b); ok(await has(b) === '' && !(await btn(b)), 'на втором партия не воскресла, «Продолжить» пропало');
       // третье: партия открыта, доиграли в другом месте
-      await ev(c, () => { window.__hide(true); }); await cont(c); await back(c); ok(await quiet(c) && await ev(c, () => App.screen === 'game'), 'на третьем она открыта — под руками не пропала');
-      await menu(c); ok(!(await btn(c)) && await has(c) === '', 'вышли в меню — её больше нет');
+      await ev(c, () => { window.__hide(true); }); await cont(c); await back(c); ok(await over(c) && await ev(c, () => App.screen === 'game' && !$('#coNew')), 'на третьем она открыта — «Партия уже закончена», новой нет — только «В меню»');
+      await c.page.click('#coMenu'); ok(!(await btn(c)) && await has(c) === '', 'вышли в меню — её больше нет');
       for (const d of [a, b, c]) { await back(d); await d.page.reload(); await magicGone(d.page); await sleep(200); }
       ok(!(await has(a)) && !(await has(b)) && !(await has(c)) && rec(S).g === null, 'и после перезапуска всех трёх');
       // начали новую — прежняя не возвращается, даже если другое устройство было без сети
@@ -186,7 +187,7 @@ module.exports = async function cloudTest(H) {
       await shot(b.page, 'cloud-ask-login');
       await b.page.reload(); await magicGone(b.page); ok(await asked(b) && await has(b) === sb + ':4', 'закрыли, не ответив, — спросит снова');
       await b.page.click('#caCloud'); await sleep(200); ok(await has(b) === sa + ':2' && await btn(b), 'выбрали облачную — она в меню');
-      await ev(b, () => window.__skip(61000)); await hide(b); ok(rec(S).g.seed === sa && rec(S).x[sb] > 0, 'здешняя больше не вернётся');
+      await ev(b, () => window.__skip(61000)); await hide(b); ok(rec(S).g.seed === sa && rec(S).y[sb] > 0, 'здешняя уступила облачной');
       const c = await dev(S), sc = await start(c, 5); await menu(c); await login(c); ok(await asked(c), 'третье устройство — тоже спрашивает'); await c.page.click('#caHere'); await ev(c, () => window.__skip(61000)); await hide(c);
       await back(a); ok(await asked(a), 'на первом партия открыта — спрашивает'); await a.page.click('#caCloud'); await until(a.page, (s) => App.ctrl && App.ctrl.G.seed === s, sc);
       await back(b); ok(rec(S).g.seed === sc && await has(b) === sc + ':5' && await ev(a, (s) => App.ctrl.G.seed === s, sc), 'выбрали здешнюю — она у всех');
@@ -236,10 +237,10 @@ module.exports = async function cloudTest(H) {
       put(S, { v: 2, z: 1 }); await back(a); ok(await state(a) === 'new,bad', 'запись новой версии игры — не трогает');
       put(S, { v: 1, g: Object.assign({}, g, { v: 3 }), x: {} }); await back(a); ok(await state(a) === 'new,bad', 'партия новой версии — тоже'); S.db[key()] = { rev: 60, data: good }; await back(a); ok(await state(a) === 'ok,ok', 'исправилась — работает дальше');
       // отметок не больше 30, запись не растёт
-      await ev(a, () => { for (let i = 0; i < 80; i++) soloEnd({ seed: 4e9 + i, t: 1000 + i }); }); await draw(a); await ev(a, () => window.__skip(61000)); await hide(a); const n = Object.keys(rec(S).x).length, w = S.writes().length; await back(a); await back(a);
-      ok(n === 30 && S.writes().length === w, `отметок о законченных партиях — не больше 30 (${S.db[key()].data.length} знаков), по кругу не переписывает`);
+      await ev(a, () => { for (let i = 0; i < 150; i++) { soloEnd({ seed: 4e9 + i, t: 1000 + i }); soloLost({ seed: 3e9 + i, t: 1000 + i }); } }); await draw(a); await ev(a, () => window.__skip(61000)); await hide(a); const n = Object.keys(rec(S).x).length, m = Object.keys(rec(S).y).length, w = S.writes().length; await back(a); await back(a);
+      ok(n === 60 && m === 20 && S.writes().length === w, `отметок — не больше 60 законченных и 20 уступивших (${S.db[key()].data.length} знаков), по кругу не переписывает`);
       // самая большая партия
-      const big = await ev(a, async () => { let m = 0; for (let k = 0; k < 12; k++) { const G = newGame({ players: [{ name: 'Маша', bot: 0 }, ...BOT_NAMES.slice(5, 8).map((name) => ({ name, bot: 5 }))], size: 52, seed: 4294960000 + k }), M = [0, 1, 2, 3].map(newBotMem); let now = 1e6; for (let i = 0; i < 4000 && G.phase === 'play'; i++) { for (let p = 0; p < 4; p++) { now += 3000; const was = G.players[p].bot; if (!was) G.players[p].bot = 3; let x = null; try { x = botStep(G, p, M[p], now); } catch (e) { /* пропуск */ } G.players[p].bot = was; if (x) act(G, p, x); } if (i % 5 === 0 && G.phase === 'play') { G.t = Date.now(); m = Math.max(m, (await cloudPack(JSON.stringify(clJoin({ v: 1, g: clWire(G), x: Object.fromEntries(Array.from({ length: 30 }, (_, j) => [4e9 + j * 997, 1.79e12 + j * 7919])) })))).length); } } } return m; });
+      const big = await ev(a, async () => { let m = 0; for (let k = 0; k < 12; k++) { const G = newGame({ players: [{ name: 'Маша', bot: 0 }, ...BOT_NAMES.slice(5, 8).map((name) => ({ name, bot: 5 }))], size: 52, seed: 4294960000 + k }), M = [0, 1, 2, 3].map(newBotMem); let now = 1e6; for (let i = 0; i < 4000 && G.phase === 'play'; i++) { for (let p = 0; p < 4; p++) { now += 3000; const was = G.players[p].bot; if (!was) G.players[p].bot = 3; let x = null; try { x = botStep(G, p, M[p], now); } catch (e) { /* пропуск */ } G.players[p].bot = was; if (x) act(G, p, x); } if (i % 5 === 0 && G.phase === 'play') { G.t = Date.now(); m = Math.max(m, (await cloudPack(JSON.stringify(clJoin({ v: 1, g: clWire(G), x: Object.fromEntries(Array.from({ length: 60 }, (_, j) => [4e9 + j * 997, 1.79e12 + j * 7919777])), y: Object.fromEntries(Array.from({ length: 20 }, (_, j) => [3e9 + j * 99991, 1.78e12 + j * 7919777])) })))).length); } } } return m; });
       ok(big > 800 && big < 4000, `самая большая запись — ${big} знаков из 8000`);
       await clean(a, 'записи'); await close(a);
     },
@@ -258,7 +259,7 @@ module.exports = async function cloudTest(H) {
     async 11() {
       // объединение само по себе: три устройства, случайные ходы, концы партий, новые партии и встречи с облаком — 300 историй
       const a = await dev(srv()), r = await ev(a, () => {
-        let sd = 7, now = 1.7e12; const rnd = (n) => { sd = (sd * 1103515245 + 12345) % 2147483648; return Math.floor(sd / 2147483648 * n); }, real = Date.now, bad = [], KEYS = ['solo', 'soloend', 'cseen', 'cask'];
+        let sd = 7, now = 1.7e12; const rnd = (n) => { sd = (sd * 1103515245 + 12345) % 2147483648; return Math.floor(sd / 2147483648 * n); }, real = Date.now, bad = [], KEYS = ['solo', 'soloend', 'sololost', 'cseen', 'cask'];
         const load = (d) => { for (const k of KEYS) { if (d.st[k] === undefined) store.del(k); else store.set(k, d.st[k]); } clDoc = clHold = null; clTop = d.top; Date.now = () => now + d.skew; };
         const keep = (d) => { d.top = clTop; for (const k of KEYS) { const v = store.get(k, undefined); d.st[k] = v; } };
         try {
@@ -267,16 +268,17 @@ module.exports = async function cloudTest(H) {
             const meet = (d) => { load(d); const was = doc && clParse(JSON.stringify(doc)); clTake(was); const j = clJoin(was), t = JSON.stringify(j); if (!was || t !== JSON.stringify(was)) { doc = JSON.parse(t); writes++; } keep(d); };
             for (let i = 0; i < 40; i++) {
               const d = ds[rnd(3)], op = rnd(10); now += 500 + rnd(4000); load(d); const G = soloLive();
-              if (op < 4 && G) { G.evn += 1; if (rnd(4)) G.t = soloNow(clT(G)); soloSave(G); keep(d); } else if (op === 4 && G) { G.phase = 'over'; soloSave(G); store.del('solo'); end[G.seed] = Math.max(end[G.seed] || 0, store.get('soloend')[G.seed]); keep(d); } else if (op === 5 || (!G && op < 5)) { if (G) { soloEnd(G); end[G.seed] = Math.max(end[G.seed] || 0, store.get('soloend')[G.seed]); } const N = newGame({ players: [{ name: 'Маша', bot: 0 }, { name: 'Лев', bot: 3 }], size: 36, seed: 1 + rnd(4e9) }); N.t = soloNow(0); soloSave(N); keep(d); } else meet(d);
+              if (op < 4 && G) { G.evn += 1; if (rnd(4)) G.t = soloNow(clT(G)); soloSave(G); keep(d); } else if (op === 4 && G) { G.phase = 'over'; soloSave(G); store.del('solo'); end[G.seed] = 1; keep(d); } else if (op === 5 || (!G && op < 5)) { if (G) { soloEnd(G); end[G.seed] = 1; } const N = newGame({ players: [{ name: 'Маша', bot: 0 }, { name: 'Лев', bot: 3 }], size: 36, seed: 1 + rnd(4e9) }); N.t = soloNow(0); soloSave(N); keep(d); } else meet(d);
             }
-            const held = ds.map((d) => d.st.solo).filter(Boolean).concat(doc && doc.g ? [doc.g] : []).filter((g) => !(end[g.seed] >= clT(g)));
+            const held = ds.map((d) => d.st.solo).filter(Boolean).concat(doc && doc.g ? [doc.g] : []).filter((g) => !end[g.seed]);
             for (let k = 0; k < 2; k++) for (const d of ds) meet(d);
             const w = writes; for (const d of ds) meet(d);
             const v = (g) => (g ? [g.seed, clT(g), g.evn].join() : ''), all = [...ds.map((d) => v(d.st.solo)), v(doc.g)];
             if (new Set(all).size !== 1) bad.push(`${run}: не сошлись ${all.join(' | ')}`);
             if (writes !== w) bad.push(`${run}: переписывает по кругу`);
-            if (doc.g && end[doc.g.seed] >= clT(doc.g)) bad.push(`${run}: воскресла ${v(doc.g)}, конец ${end[doc.g.seed]}`);
-            if (run % 3 !== 2 && doc.g && held.some((g) => clT(g) > clT(doc.g))) bad.push(`${run}: осталась не последняя`);
+            if (doc.g && end[doc.g.seed]) bad.push(`${run}: воскресла ${v(doc.g)}`);
+            if (!doc.g && held.some((g) => !clDead(doc, g))) bad.push(`${run}: живая партия пропала`);
+            if (run % 3 !== 2 && doc.g && held.some((g) => clT(g) > clT(doc.g) && !clDead(doc, g))) bad.push(`${run}: осталась не последняя`);
             if (doc.g && doc.g.players[0].name) bad.push(`${run}: имя`);
           }
         } finally { Date.now = real; for (const k of KEYS) store.del(k); clDoc = clHold = null; clTop = 0; }
@@ -284,6 +286,40 @@ module.exports = async function cloudTest(H) {
       });
       ok(!r.length, `300 случайных историй на трёх устройствах: сходятся, законченные не воскресают, остаётся последняя ${r.join('; ')}`);
       await close(a);
+    },
+    async 12() {
+      // партия открыта здесь, а доиграли её (или начали новую) на другом устройстве
+      const S = srv(), a = await dev(S), b = await dev(S, { name: NAMES[1] });
+      const stale = async (n) => { const s = await start(a, n); await hide(a); await ev(a, () => window.__hide(false)); await back(b); await cont(b); if (await has(b) !== s + ':' + n) throw new Error('партия не дошла'); return s; };
+      const still = (d, s, n) => ev(d, ([s, n]) => App.ctrl.G.seed === s && App.ctrl.G.players[0].hand.length === n, [s, n]);
+      await login(a); await login(b);
+      // доиграли; человек вернулся и успел сходить до ответа облака
+      const s1 = await stale(2); await finish(a); await hide(a); await ev(b, () => window.__hide(true)); await ev(b, () => { window.__skip(61000); });
+      S.delay = 700; await ev(b, () => { window.__hide(false); }); await draw(b, 1); ok(await still(b, s1, 3), 'вернулся и сходил, пока облако не ответило, — ход прошёл');
+      ok(await over(b), 'облако ответило — «Партия уже закончена»'); S.delay = 0;
+      ok(await ev(b, () => /Её доиграли или начали новую на другом устройстве/.test($('#sheet').textContent) && !$('#coNew') && $('#coMenu').textContent === 'В меню'), 'новой партии нет — кнопка одна, «В меню»'); await sleep(260); await shot(b.page, 'cloud-over');
+      const rev = S.db[key()].rev, no = await ev(b, () => { const r = App.ctrl.act({ t: 'draw' }); return !r.ok && r.why; }); ok(no === 'Партия уже закончена' && await still(b, s1, 3), 'до ответа ход не принимается');
+      const evn = await ev(b, () => { App.ctrl.loop = botLoop(App.ctrl, () => App.ctrl.save()); return App.ctrl.G.evn; }); await sleep(1800); ok(await ev(b, (n) => App.ctrl.G.evn === n, evn), 'боты тоже ждут');
+      await b.page.keyboard.press('Escape'); await sleep(100); ok(await over(b), 'Esc — окно появится снова'); await hide(b); await back(b);
+      ok(rec(S).g === null && S.db[key()].rev === rev, 'запись в облаке не менялась'); await b.page.click('#coMenu'); ok(await ev(b, () => App.screen === 'menu') && !(await btn(b)) && !(await has(b)), '«В меню» — партии там больше нет');
+      await ev(b, () => window.__skip(61000)); await hide(b); await back(b); await back(a); ok(rec(S).g === null && !(await has(a)), 'и нигде не воскресла');
+      // доиграли и уже играют новую
+      const s2 = await stale(1); await finish(a); const s3 = await start(a, 4); await hide(a); await back(b); ok(await over(b) && await ev(b, () => !!$('#coNew')), 'на другом уже новая партия — есть «Продолжить новую»');
+      await sleep(260); await shot(b.page, 'cloud-over-new'); await b.page.click('#coNew'); ok(await until(b.page, (s) => App.screen === 'game' && !sheetOpen() && App.ctrl.G.seed === s, s3) && await still(b, s3, 4) && await ev(b, H.intact) && await ev(b, () => App.ctrl.G.players[0].name === 'Гермиона' && App.ctrl.act({ t: 'draw' }).ok), 'продолжается новая, ходы принимаются');
+      await ev(b, () => { clearInterval(App.ctrl.loop); window.__skip(61000); }); await hide(b); ok(rec(S).g.seed === s3 && rec(S).g.players[0].hand.length === 5 && rec(S).x[s2] > 0, 'и уходит в облако');
+      // начали новую, не доиграв; «В меню» — там она
+      await back(a); if (await asked(a)) await a.page.click('#caCloud'); await ev(b, () => { window.__hide(false); }); const s4 = await start(a, 2); await hide(a); await back(b); ok(await over(b), 'бросили ради новой — то же окно'); await b.page.click('#coMenu'); ok(await btn(b) && await has(b) === s4 + ':2', '«В меню» — «Продолжить партию» ведёт в новую');
+      // без сети: играет, как сейчас; партия закончена — ходы её не оживляют
+      await back(a); const s5 = await stale(1); await b.ctx.setOffline(true); await ev(b, () => { window.__hide(true); window.__hide(false); }); await draw(b, 3); ok(await still(b, s5, 4) && await quiet(b), 'без сети играет как обычно'); await finish(a); await hide(a);
+      await ev(b, () => { window.__skip(3600000); }); await draw(b, 1); await b.ctx.setOffline(false); await back(b); ok(await over(b), 'сеть вернулась, ходы позже конца — всё равно закончена'); await b.page.click('#coMenu'); await ev(b, () => window.__skip(61000)); await hide(b); await back(b); await back(a); ok(rec(S).g === null && !(await has(a)) && !(await has(b)), 'не воскресла ни в облаке, ни на устройствах');
+      // то же, но из партии уже вышли и перезапустили приложение
+      const s6 = await stale(1); await b.ctx.setOffline(true); await draw(b, 2); await menu(b); await finish(a); await hide(a); await b.ctx.setOffline(false); await b.page.reload(); await magicGone(b.page); ok(await until(b.page, () => !$('#mCont') && !soloLive()) && await quiet(b) && rec(S).x[s6] > 0, 'вышли в меню без сети, перезапустили — «Продолжить» нет, лишнего окна тоже');
+      // без сети, а партия не закончена — ходы считаются
+      const s7 = await stale(1); await b.ctx.setOffline(true); await draw(b, 3); await b.ctx.setOffline(false); await ev(b, () => window.__skip(61000)); await hide(b); ok(rec(S).g.seed === s7 && rec(S).g.players[0].hand.length === 4, 'не закончена — ходы без сети засчитаны'); await back(a); ok(await asked(a), 'на первом — вопрос, какую продолжить'); await a.page.click('#caCloud'); await ev(b, () => window.__hide(false));
+      // окно ждёт: открыто меню партии, карта в руке, летят карты
+      await ev(a, () => clearInterval(App.ctrl.loop)); await menu(b); await back(b); await cont(b); await finish(a); await hide(a); await ev(b, () => gameMenu()); await back(b); await sleep(700); ok(await ev(b, () => !!$('.gmsh') && !$('#coMenu') && clOver()), 'открыто меню партии — ждёт'); await ev(b, () => { closeSheet(); R.drag = { fake: 1 }; }); await sleep(700); ok(await ev(b, () => !$('#coMenu')), 'карта в руке — ждёт');
+      await ev(b, () => { R.drag = null; window.__an = $('#tbl').animate([{ opacity: 1 }, { opacity: 1 }], 900); }); await sleep(500); const w = await ev(b, () => !$('#coMenu')); ok(w && await over(b), 'летят карты — ждёт, потом показывает'); await b.page.click('#coMenu');
+      await clean(a, 'законченная партия, первое'); await clean(b, 'второе'); await close(a, b);
     },
     async 9() {
       // обновление в фоне с введённым кодом
@@ -305,9 +341,11 @@ module.exports = async function cloudTest(H) {
       const look = (d) => ev(d, () => { const s = $('#sheet').getBoundingClientRect(), out = []; if (s.left < -1 || s.right > innerWidth + 1 || s.bottom > innerHeight + 1 || $('#sheet').scrollWidth > $('#sheet').clientWidth + 1) out.push('окно за краем'); for (const b of $$('#sheet button, #sheet input')) { const r = b.getBoundingClientRect(); if (r.height < 44) out.push(`${b.textContent.trim() || 'поле'} ${Math.round(r.height)} px`); if (b.scrollWidth > b.clientWidth + 1) out.push('не помещается: ' + b.textContent.trim()); } return out; });
       await Promise.all([0, 1, 2].map(async () => {
         while (sizes.length) {
-          const [nm, w, h, scheme] = sizes.shift(), d = await dev(S, { size: [w, h], scheme }), bad = [], full = async (t) => { await sleep(260); bad.push(...await look(d), ...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-${t}`); };
+          const [nm, w, h, scheme] = sizes.shift(), T = srv(); Object.assign(T.db, JSON.parse(JSON.stringify(S.db)));   // свой сервер с той же записью: экраны друг другу не мешают
+          const d = await dev(T, { size: [w, h], scheme }), bad = [], full = async (t) => { await sleep(260); bad.push(...await look(d), ...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-${t}`); };
           await start(d, 3); await menu(d); await d.page.click('#mSet'); await d.page.locator('#stCloud').scrollIntoViewIfNeeded(); bad.push(...await d.page.evaluate(H.layoutProblems)); await shot(d.page, `cloud-${nm}-${scheme}-row`);
           await d.page.click('#stCloud'); await full('form'); await d.page.fill('.cl-in', A); await d.page.click('.cl-f .btn'); if (!(await asked(d))) bad.push('не спросил'); await full('ask'); await d.page.click('#caCloud');
+          await cont(d); const D = rec(T), was = await ev(d, () => App.ctrl.G.seed); put(T, { v: 1, g: Object.assign({}, D.g, { seed: 77 }), x: { [was]: 1 }, y: {} }); await back(d); if (!(await over(d)) || !(await ev(d, () => !!$('#coNew')))) bad.push('не сказал, что закончена'); await full('over'); await d.page.click('#coMenu'); await d.page.click('#mSet');
           await ev(d, () => clWindow()); await full('on'); await d.page.click('[data-cl="code"]'); await full('code'); await d.page.click('[data-cl="out"]'); await full('out'); await ev(d, () => closeSheet());
           ok(!bad.length, `${nm} ${scheme}: строка, окно, вопрос ${[...new Set(bad)].join(', ')}`); await close(d);
         }
