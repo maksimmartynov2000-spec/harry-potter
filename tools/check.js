@@ -3,7 +3,7 @@
 // Wi‑Fi (настоящий WebRTC между двумя страницами, коды текстом, ключ колоды — по этому соединению), номер версии, старые сохранения
 // (tools/saves.json), обновление в фоне, переход с версии 11, без интернета.
 // Колода в проверке — учебная (.work/testdeck), настоящая не нужна. Скриншоты — в .work/check/ (посмотреть глазами).
-// Запуск: node tools/check.js          — всё (около 3 минут)
+// Запуск: node tools/check.js          — всё (около 10 минут)
 //         node tools/check.js quick    — только iPhone 15 и iPad Pro 11, без партии целиком
 //         node tools/check.js only=update,old — только эти части (имена — в конце файла); части можно запускать одновременно
 const { chromium } = require('playwright');
@@ -43,8 +43,11 @@ async function open(w, h, opt) {
   opt = opt || {};
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: opt.scheme || 'light', deviceScaleFactor: 1, hasTouch: !opt.mouse, serviceWorkers: opt.sw ? 'allow' : 'block' });
   if (!opt.realLoad) await fastLoad(ctx);
-  const page = await ctx.newPage();
   const errs = [];
+  // без личного кода игра в облако не ходит; настоящий сервер проверкам недоступен (tools/cloud.js ставит вместо него подставной)
+  await ctx.route(/workers\.dev/, (r) => { errs.push('запрос в облако без личного кода'); return r.abort(); });
+  if (opt.init) await opt.init(ctx);
+  const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(String(e.message || e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await page.goto(S.url);
@@ -1035,7 +1038,9 @@ async function look() {
       const bad = [];
       const say = async (nm, o, want) => {
         await setTable(page, o);
-        await sleep(700);
+        // ждём, пока карты и подсветка доедут (на занятой машине — дольше); что мигает — не успокоится никогда
+        await sleep(200);
+        await until(page, () => !document.getAnimations().length, null, 6000);
         const r = await lit(), seats = want.filter((p) => p).join(',');
         if (r.on !== want.join(',') || r.me !== want.includes(0) || r.seats !== seats || r.run) bad.push(`${nm}: ${JSON.stringify(r)}`);
       };
@@ -1291,12 +1296,15 @@ async function fromOld() {
   }
 }
 
+// ---------- прогресс в облаке: сценарии — в tools/cloud.js, сервер — подставной ----------
+const cloud = () => require('./cloud.js')({ ok, open, until, sleep, shot, unlock, magicGone, layoutProblems, intact, setTable, vis, till, V, realErrs, watchMagic, TEST_A, url: () => S.url, build: (n, ver) => { BUILD = V(n); VER = ver ? String(ver) : ''; } });
+
 (async () => {
   S = await serve({ html, sw });
   browser = await chromium.launch();
   try {
     const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
-    const parts = { files, bugs, hand, look, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
+    const parts = { files, bugs, hand, look, cloud, lock: lockTest, views, viewer, play, take: takeDone, whole: wholeGame, net, wifi, saves, update: selfUpdate, old: fromOld };
     for (const k of only) if (!parts[k]) throw new Error('нет такой части: ' + k);
     for (const [k, fn] of Object.entries(parts)) if (only.length ? only.includes(k) : !(QUICK && k === 'whole')) await fn();
   } catch (e) { console.log('  ✗ ' + (e.stack || e)); fails++; }
